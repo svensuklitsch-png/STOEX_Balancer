@@ -29,14 +29,32 @@
   >
     {#each store.libItems as item (item.id)}
       {@const s = store.getStock(item.stock_id)}
+      {@const avg = store.averageGrowth(item.stock_id)}
       <div class="card" animate:flip={{ duration: 150 }}>
         {#if s}
           <span class="ticker">{s.ticker}</span>
           <span class="name">{s.name}</span>
-          <span class="ccy">{s.currency}</span>
+          {#if avg !== null}
+            <span class="avg" class:up={avg >= 0} class:down={avg < 0}>
+              {avg >= 0 ? "+" : ""}{avg.toFixed(0)}%
+            </span>
+          {:else}
+            <span class="ccy">{s.currency}</span>
+          {/if}
+          <button
+            type="button"
+            class="info"
+            onclick={(e) => {
+              e.stopPropagation();
+              store.openStockModal(item.stock_id);
+            }}
+            aria-label="Analystenschätzungen"
+            title="Analystenschätzungen"
+          >ⓘ</button>
         {:else}
           <span class="ticker err">?</span>
           <span class="name">unbekannt: {item.stock_id}</span>
+          <span></span>
           <span></span>
         {/if}
       </div>
@@ -84,8 +102,9 @@
   }
   .card {
     display: grid;
-    grid-template-columns: 5.5rem 1fr 2.5rem;
+    grid-template-columns: 5.5rem 1fr 3rem 1.6rem;
     gap: 0.5rem;
+    align-items: center;
     padding: 0.4rem 0.6rem;
     background: #1b2029;
     border: 1px solid #262c36;
@@ -116,6 +135,33 @@
     color: #7a818a;
     font-size: 0.8rem;
     text-align: right;
+  }
+  .avg {
+    font-size: 0.78rem;
+    text-align: right;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .avg.up {
+    color: #66d9a8;
+  }
+  .avg.down {
+    color: #ff8a8a;
+  }
+  .info {
+    background: none;
+    border: 1px solid transparent;
+    color: #6b7280;
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 0 0.3rem;
+    font-size: 0.95rem;
+    /* dnd-action soll Klicks auf Buttons NICHT als drag interpretieren */
+    touch-action: auto;
+  }
+  .info:hover {
+    color: #66d9a8;
+    border-color: #2a3a32;
   }
   .empty {
     color: #6b7280;

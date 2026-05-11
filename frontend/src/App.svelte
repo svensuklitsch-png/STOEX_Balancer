@@ -4,6 +4,7 @@
   import { fmtEur, fmtTs } from "./lib/format";
   import Library from "./Library.svelte";
   import Workspace from "./Workspace.svelte";
+  import AnalystModal from "./AnalystModal.svelte";
 
   let mobileLibOpen = $state(false);
 
@@ -46,6 +47,10 @@
       <div class="pane lib"><Library /></div>
       <div class="pane work"><Workspace /></div>
     </div>
+  {/if}
+
+  {#if store.modalStockId}
+    <AnalystModal stockId={store.modalStockId} onClose={() => store.closeStockModal()} />
   {/if}
 </div>
 

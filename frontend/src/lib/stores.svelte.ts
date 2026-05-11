@@ -1,6 +1,17 @@
 import { api } from "./api";
 import { buildStockIndex, placedStockIds } from "./stocksIndex";
-import type { Batch, DndItem, Holding, Portfolio, PricesResponse, Quote, StockNode, TreeNode } from "../types";
+import type {
+  AnalystEstimate,
+  Batch,
+  DndItem,
+  EstimateIn,
+  Holding,
+  Portfolio,
+  PricesResponse,
+  Quote,
+  StockNode,
+  TreeNode,
+} from "../types";
 
 /**
  * Globaler App-Store. Hält:
@@ -21,6 +32,7 @@ function createStore() {
   let error = $state<string | null>(null);
   let saving = $state(false);
   let refreshingPrices = $state(false);
+  let modalStockId = $state<string | null>(null);
 
   const stockIndex = $derived(buildStockIndex(tree));
 
@@ -170,6 +182,44 @@ function createStore() {
     return stockIndex.get(id);
   }
 
+  /** Liefert den Durchschnitt der growth_pct, oder null wenn keine Schätzungen. */
+  function averageGrowth(stockId: string): number | null {
+    const s = stockIndex.get(stockId);
+    if (!s || s.analyst_estimates.length === 0) return null;
+    const sum = s.analyst_estimates.reduce((a, e) => a + e.growth_pct, 0);
+    return sum / s.analyst_estimates.length;
+  }
+
+  async function addEstimate(stockId: string, body: EstimateIn): Promise<AnalystEstimate | null> {
+    try {
+      const est = await api.addEstimate(stockId, body);
+      // lokal in den Baum einhängen (kein Reload nötig)
+      const s = stockIndex.get(stockId);
+      if (s) s.analyst_estimates = [...s.analyst_estimates, est];
+      // re-trigger Reaktivität: tree-Referenz erneuern, damit $derived stockIndex
+      // konsistent bleibt (Mutation auf Node funktioniert mit Svelte 5 Runes,
+      // aber wir setzen tree neu, damit auch listener auf store.tree feuern).
+      tree = [...tree];
+      return est;
+    } catch (e) {
+      error = (e as Error).message;
+      return null;
+    }
+  }
+
+  async function deleteEstimate(stockId: string, estId: string): Promise<boolean> {
+    try {
+      await api.deleteEstimate(stockId, estId);
+      const s = stockIndex.get(stockId);
+      if (s) s.analyst_estimates = s.analyst_estimates.filter((e) => e.id !== estId);
+      tree = [...tree];
+      return true;
+    } catch (e) {
+      error = (e as Error).message;
+      return false;
+    }
+  }
+
   return {
     get tree() {
       return tree;
@@ -217,6 +267,18 @@ function createStore() {
     deleteBatch,
     setHoldingQuantity,
     getStock,
+    averageGrowth,
+    addEstimate,
+    deleteEstimate,
+    get modalStockId() {
+      return modalStockId;
+    },
+    openStockModal(id: string) {
+      modalStockId = id;
+    },
+    closeStockModal() {
+      modalStockId = null;
+    },
   };
 }
 

@@ -21,7 +21,20 @@
           "name": "Microsoft",
           "currency": "USD",
           "asset_class": "stock",
-          "analyst_estimates": []
+          "analyst_estimates": [
+            {
+              "growth_pct": 42.0,
+              "source": "aktien.uide",
+              "id": "est_6d37aada",
+              "date": "2026-05-11"
+            },
+            {
+              "growth_pct": 30.0,
+              "source": "gfhdh",
+              "id": "est_e5f4e2ad",
+              "date": "2026-05-11"
+            }
+          ]
         },
         {
           "id": "stk_aapl",

@@ -1,7 +1,13 @@
 export type AssetClass = "stock" | "etf" | "bond" | "cash";
 
 export interface AnalystEstimate {
+  id: string;
   date: string;
+  growth_pct: number;
+  source: string;
+}
+
+export interface EstimateIn {
   growth_pct: number;
   source: string;
 }

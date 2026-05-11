@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { store } from "./lib/stores.svelte";
+  import { fmtEur, fmtTs } from "./lib/format";
   import Library from "./Library.svelte";
   import Workspace from "./Workspace.svelte";
 
@@ -14,7 +15,21 @@
 <div class="app">
   <header class="topbar">
     <h1>stoex_balancer</h1>
-    <span class="phase">Phase 2 — DnD & Batches</span>
+    <div class="total">
+      <span class="total-label">Total</span>
+      <span class="total-value">{fmtEur(store.portfolioValueEur())}</span>
+      {#if store.pricesAsOf}
+        <span class="as-of" title="Kurs-Stand">{fmtTs(store.pricesAsOf)}</span>
+      {/if}
+    </div>
+    <button
+      class="refresh"
+      onclick={() => store.refreshPrices()}
+      disabled={store.refreshingPrices}
+      title="Kurse von Yahoo Finance neu laden"
+    >
+      {store.refreshingPrices ? "⟳ lädt…" : "↻ Kurse"}
+    </button>
     <button class="mobile-toggle" onclick={() => (mobileLibOpen = !mobileLibOpen)}>
       {mobileLibOpen ? "Workspace" : "Bibliothek"}
     </button>
@@ -66,10 +81,43 @@
     margin: 0;
     font-size: 1.2rem;
   }
-  .phase {
+  .total {
+    flex: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .total-label {
     color: #7a818a;
     font-size: 0.8rem;
-    flex: 1;
+  }
+  .total-value {
+    font-weight: 600;
+    font-size: 1.05rem;
+    color: #e6e6e6;
+  }
+  .as-of {
+    color: #6b7280;
+    font-size: 0.75rem;
+    margin-left: auto;
+  }
+  .refresh {
+    background: #1c2129;
+    color: #66d9a8;
+    border: 1px solid #2a3a32;
+    border-radius: 5px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .refresh:hover:not(:disabled) {
+    background: #1f2a23;
+    border-color: #66d9a8;
+  }
+  .refresh:disabled {
+    opacity: 0.5;
+    cursor: wait;
   }
   .mobile-toggle {
     display: none;

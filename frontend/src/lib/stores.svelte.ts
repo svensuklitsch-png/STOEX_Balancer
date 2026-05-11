@@ -1,6 +1,6 @@
 import { api } from "./api";
 import { buildStockIndex, placedStockIds } from "./stocksIndex";
-import type { Batch, DndItem, Holding, Portfolio, StockNode, TreeNode } from "../types";
+import type { Batch, DndItem, Holding, Portfolio, PricesResponse, Quote, StockNode, TreeNode } from "../types";
 
 /**
  * Globaler App-Store. Hält:
@@ -14,9 +14,13 @@ function createStore() {
   let portfolio = $state<Portfolio>({ name: "Mein Portfolio", display_currency: "EUR", batches: [] });
   let libItems = $state<DndItem[]>([]);
   let batchDndItems = $state<Record<string, DndItem[]>>({});
+  let prices = $state<Record<string, Quote>>({});
+  let fx = $state<Record<string, number>>({ EUR: 1.0 });
+  let pricesAsOf = $state<string>("");
   let loading = $state(true);
   let error = $state<string | null>(null);
   let saving = $state(false);
+  let refreshingPrices = $state(false);
 
   const stockIndex = $derived(buildStockIndex(tree));
 
@@ -24,15 +28,51 @@ function createStore() {
     loading = true;
     error = null;
     try {
-      const [s, p] = await Promise.all([api.getStocks(), api.getPortfolio()]);
+      const [s, p, pr] = await Promise.all([api.getStocks(), api.getPortfolio(), api.getPrices()]);
       tree = s.tree;
       portfolio = p;
+      applyPrices(pr);
       rebuildDndFromPortfolio();
     } catch (e) {
       error = (e as Error).message;
     } finally {
       loading = false;
     }
+  }
+
+  function applyPrices(pr: PricesResponse) {
+    prices = pr.prices;
+    fx = pr.fx;
+    pricesAsOf = pr.as_of;
+  }
+
+  async function refreshPrices() {
+    refreshingPrices = true;
+    error = null;
+    try {
+      applyPrices(await api.refreshPrices());
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      refreshingPrices = false;
+    }
+  }
+
+  /** EUR-Wert eines Holdings = qty * eur_price (per Ticker). 0 wenn kein Kurs da. */
+  function holdingValueEur(stockId: string, quantity: number): number {
+    const s = stockIndex.get(stockId);
+    if (!s) return 0;
+    const q = prices[s.ticker];
+    if (!q) return 0;
+    return quantity * q.eur_price;
+  }
+
+  function batchValueEur(batch: Batch): number {
+    return batch.holdings.reduce((sum, h) => sum + holdingValueEur(h.stock_id, h.quantity), 0);
+  }
+
+  function portfolioValueEur(): number {
+    return portfolio.batches.reduce((sum, b) => sum + batchValueEur(b), 0);
   }
 
   /** Initialisiert / re-synchronisiert die DnD-Arrays aus dem Portfolio. */
@@ -152,6 +192,22 @@ function createStore() {
     get saving() {
       return saving;
     },
+    get prices() {
+      return prices;
+    },
+    get fx() {
+      return fx;
+    },
+    get pricesAsOf() {
+      return pricesAsOf;
+    },
+    get refreshingPrices() {
+      return refreshingPrices;
+    },
+    holdingValueEur,
+    batchValueEur,
+    portfolioValueEur,
+    refreshPrices,
     load,
     setLibItems,
     setBatchItems,

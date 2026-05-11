@@ -7,6 +7,9 @@ dependencies = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.27",
     "pydantic>=2.6",
+    "yfinance>=0.2.40",
+    "pandas>=2.0",
+    "numpy>=1.24",
 ]
 
 [project.optional-dependencies]
@@ -14,8 +17,6 @@ dev = [
     "pytest>=8.0",
     "httpx>=0.27",
 ]
-# Phase 3 fügt yfinance, numpy, pandas hinzu — bewusst noch nicht hier,
-# damit Phase 1 schnell und schlank installiert.
 
 [build-system]
 requires = ["setuptools>=68"]

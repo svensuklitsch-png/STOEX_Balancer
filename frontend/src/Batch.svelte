@@ -2,6 +2,7 @@
   import { dndzone, type DndEvent } from "svelte-dnd-action";
   import { flip } from "svelte/animate";
   import { store } from "./lib/stores.svelte";
+  import { fmtEur } from "./lib/format";
   import type { Batch, DndItem } from "./types";
 
   interface Props {
@@ -78,6 +79,7 @@
       <button class="name" onclick={startRename} title="Klick zum Umbenennen">{batch.name}</button>
     {/if}
     <span class="count">{items().length}</span>
+    <span class="sum" title="Summe in EUR">{fmtEur(store.batchValueEur(batch))}</span>
     <button class="icon" title="Farbe" onclick={() => (paletteOpen = !paletteOpen)}>🎨</button>
     <button class="icon danger" title="Löschen" onclick={confirmDelete}>✕</button>
   </header>
@@ -98,6 +100,7 @@
   >
     {#each items() as item (item.id)}
       {@const s = store.getStock(item.stock_id)}
+      {@const qty = quantityFor(item.stock_id)}
       <div class="holding" animate:flip={{ duration: 150 }}>
         {#if s}
           <span class="ticker">{s.ticker}</span>
@@ -107,11 +110,13 @@
             class="qty"
             min="0"
             step="any"
-            value={quantityFor(item.stock_id)}
+            value={qty}
             oninput={(e) => onQuantityChange(item.stock_id, e)}
             aria-label="Stückzahl"
           />
-          <span class="ccy">{s.currency}</span>
+          <span class="eur" title={`Kurs: ${store.prices[s.ticker]?.price.toFixed(2) ?? "—"} ${s.currency}`}>
+            {fmtEur(store.holdingValueEur(item.stock_id, qty), true)}
+          </span>
         {:else}
           <span class="ticker err">?</span>
           <span class="name-text">unbekannt: {item.stock_id}</span>
@@ -176,7 +181,14 @@
   .count {
     color: #7a818a;
     font-size: 0.8rem;
-    padding: 0 0.4rem;
+    padding: 0 0.2rem;
+  }
+  .sum {
+    color: #e6e6e6;
+    font-size: 0.85rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    padding: 0 0.3rem;
   }
   .icon {
     background: none;
@@ -223,7 +235,7 @@
   }
   .holding {
     display: grid;
-    grid-template-columns: 5.5rem 1fr 5rem 2.5rem;
+    grid-template-columns: 5.5rem 1fr 5rem 5.5rem;
     gap: 0.5rem;
     align-items: center;
     padding: 0.35rem 0.55rem;
@@ -267,10 +279,11 @@
     outline: none;
     border-color: #3b82f6;
   }
-  .ccy {
-    color: #7a818a;
-    font-size: 0.8rem;
+  .eur {
+    color: #e6e6e6;
+    font-size: 0.85rem;
     text-align: right;
+    font-variant-numeric: tabular-nums;
   }
   .empty {
     color: #6b7280;

@@ -55,3 +55,16 @@ export interface DndItem {
   stock_id: string;
   quantity: number;
 }
+
+export interface Quote {
+  price: number;
+  currency: string;
+  eur_price: number;
+  ts: string;
+}
+
+export interface PricesResponse {
+  prices: Record<string, Quote>;
+  fx: Record<string, number>;
+  as_of: string;
+}

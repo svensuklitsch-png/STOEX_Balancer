@@ -1,4 +1,4 @@
-import type { Portfolio, StocksResponse } from "../types";
+import type { Portfolio, PricesResponse, StocksResponse } from "../types";
 
 async function jsonOrThrow<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -17,4 +17,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(p),
     }).then((r) => jsonOrThrow<Portfolio>(r)),
+  getPrices: () => fetch("/api/prices").then((r) => jsonOrThrow<PricesResponse>(r)),
+  refreshPrices: () =>
+    fetch("/api/prices/refresh", { method: "POST" }).then((r) => jsonOrThrow<PricesResponse>(r)),
 };

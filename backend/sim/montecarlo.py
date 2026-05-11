@@ -1,0 +1,183 @@
+"""Monte-Carlo-Forward-Simulation per Geometric Brownian Motion.
+
+Daten: Wir nehmen die historische EUR-Wert-Zeitreihe pro Holding
+(= qty * Native-Kurs / FX_today...t für jeden Tag, siehe historical.fetch_eur_series_per_holding).
+Daraus berechnen wir log-Tagesrenditen, schätzen μ (Mittel) und Σ (Kovarianz)
+und simulieren mit Cholesky-Zerlegung von Σ korrelierte Forward-Pfade:
+
+    log V(t+1) - log V(t)  =  μ + L · Z(t),   Z ~ N(0, I)
+
+Memory-Budget: float32 für alle großen Arrays. Wir limitieren paths * horizon * n_assets
+auf ein Maximum, damit die Anwendung nicht den RAM sprengt.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from typing import Iterable, Optional
+
+import numpy as np
+import pandas as pd
+
+from backend.sim.selection import ResolvedHolding
+from backend.sim import historical
+
+MAX_CELLS = 50_000_000  # paths * horizon_days * n_assets — gibt ~200 MB bei float32
+MIN_HISTORY_DAYS = 30   # weniger Daten → keine sinnvolle μ/σ-Schätzung
+
+
+@dataclass
+class MonteCarloStats:
+    start_value: float
+    median_end: float
+    p5_end: float
+    p25_end: float
+    p75_end: float
+    p95_end: float
+    expected_end: float
+    n_paths: int
+    horizon_days: int
+    n_history_days: int
+
+
+@dataclass
+class MonteCarloResult:
+    dates: list[str]
+    percentiles: list[int]
+    bands: dict[str, list[float]]      # "5","25","50","75","95" → equity-Pfad
+    sample_paths: list[list[float]]
+    stats: MonteCarloStats
+    tickers_used: list[str]
+    missing_tickers: list[str]
+    error: Optional[str] = None
+
+
+_PERCENTILES = [5, 25, 50, 75, 95]
+
+
+def compute(
+    holdings: Iterable[ResolvedHolding],
+    horizon_days: int,
+    n_paths: int,
+    history_window_years: int = 5,
+    n_sample_paths: int = 8,
+    seed: Optional[int] = None,
+) -> MonteCarloResult:
+    holdings = list(holdings)
+    if not holdings:
+        return _empty(horizon_days, n_paths, tickers_used=[], missing=[], error="Keine Holdings.")
+
+    df, tickers_used, missing = historical.fetch_eur_series_per_holding(holdings, history_window_years)
+    if df.empty:
+        return _empty(horizon_days, n_paths, tickers_used=tickers_used, missing=missing,
+                      error="Keine Historie verfügbar.")
+
+    # log-Renditen pro Holding
+    log_returns = np.log(df.replace(0.0, np.nan)).diff().dropna()
+    if len(log_returns) < MIN_HISTORY_DAYS:
+        return _empty(horizon_days, n_paths, tickers_used=tickers_used, missing=missing,
+                      error=f"Zu wenig Historie ({len(log_returns)} Tage, min {MIN_HISTORY_DAYS}).")
+
+    n_assets = log_returns.shape[1]
+    cells = n_paths * horizon_days * n_assets
+    if cells > MAX_CELLS:
+        return _empty(horizon_days, n_paths, tickers_used=tickers_used, missing=missing,
+                      error=f"Zu groß: {n_paths} Pfade × {horizon_days} Tage × {n_assets} Assets "
+                            f"= {cells:,} Zellen (max {MAX_CELLS:,}).")
+
+    mu = log_returns.mean().to_numpy().astype(np.float32)         # (n,)
+    cov = np.cov(log_returns.to_numpy().T).astype(np.float32)
+    if cov.ndim == 0:                                              # 1 Asset → cov ist Skalar
+        cov = np.array([[float(cov)]], dtype=np.float32)
+
+    # Kleines Jitter auf der Diagonalen → numerische Stabilität für Cholesky
+    L = _safe_cholesky(cov)
+
+    V0 = df.iloc[-1].to_numpy().astype(np.float32)                # (n,)
+    log_V0 = np.log(V0)
+
+    rng = np.random.default_rng(seed)
+    Z = rng.standard_normal((n_paths, horizon_days, n_assets)).astype(np.float32)
+    # korrelierte Inkremente: Z @ L.T (jeder Sample-Vektor Z@L.T ~ N(0, Σ))
+    dlog = mu[None, None, :] + Z @ L.T                            # (paths, days, n)
+    log_V = log_V0[None, None, :] + dlog.cumsum(axis=1)
+    V = np.exp(log_V)                                              # (paths, days, n)
+
+    # Portfolio pro Pfad pro Tag
+    port = V.sum(axis=2)                                           # (paths, days)
+    today_val = float(V0.sum())
+    # Tag 0 = heute, anschließend horizon_days Forward-Tage
+    port = np.concatenate(
+        [np.full((n_paths, 1), today_val, dtype=np.float32), port], axis=1
+    )
+
+    # Quantile pro Tag
+    qs = np.percentile(port, _PERCENTILES, axis=0)                # (5, days+1)
+    bands = {str(p): qs[i].tolist() for i, p in enumerate(_PERCENTILES)}
+
+    # Sample-Pfade (für Visualisierung)
+    sample_count = max(0, min(n_sample_paths, n_paths))
+    sample_idx = rng.choice(n_paths, size=sample_count, replace=False) if sample_count else []
+    sample_paths = [port[i].tolist() for i in sample_idx]
+
+    # End-Stats
+    end = port[:, -1]
+    stats = MonteCarloStats(
+        start_value=today_val,
+        median_end=float(np.median(end)),
+        p5_end=float(np.percentile(end, 5)),
+        p25_end=float(np.percentile(end, 25)),
+        p75_end=float(np.percentile(end, 75)),
+        p95_end=float(np.percentile(end, 95)),
+        expected_end=float(end.mean()),
+        n_paths=n_paths,
+        horizon_days=horizon_days,
+        n_history_days=int(len(log_returns)),
+    )
+
+    return MonteCarloResult(
+        dates=_forward_dates(horizon_days),
+        percentiles=_PERCENTILES,
+        bands=bands,
+        sample_paths=sample_paths,
+        stats=stats,
+        tickers_used=tickers_used,
+        missing_tickers=missing,
+    )
+
+
+def _safe_cholesky(cov: np.ndarray) -> np.ndarray:
+    n = cov.shape[0]
+    for jitter in (0.0, 1e-10, 1e-8, 1e-6):
+        try:
+            return np.linalg.cholesky(cov + np.eye(n, dtype=cov.dtype) * jitter)
+        except np.linalg.LinAlgError:
+            continue
+    # Fallback: diagonale (Assets als unkorreliert behandeln)
+    return np.diag(np.sqrt(np.maximum(np.diag(cov), 0.0))).astype(cov.dtype)
+
+
+def _forward_dates(horizon_days: int) -> list[str]:
+    # Geschäftstage von heute (inklusive) als Tag-0 + horizon_days Folgetage
+    today = pd.Timestamp.today().normalize()
+    dates = pd.bdate_range(start=today, periods=horizon_days + 1)
+    return [d.strftime("%Y-%m-%d") for d in dates]
+
+
+def _empty(horizon_days: int, n_paths: int, *, tickers_used: list[str], missing: list[str],
+           error: Optional[str]) -> MonteCarloResult:
+    stats = MonteCarloStats(
+        start_value=0.0, median_end=0.0, p5_end=0.0, p25_end=0.0, p75_end=0.0, p95_end=0.0,
+        expected_end=0.0, n_paths=n_paths, horizon_days=horizon_days, n_history_days=0,
+    )
+    return MonteCarloResult(
+        dates=[],
+        percentiles=_PERCENTILES,
+        bands={str(p): [] for p in _PERCENTILES},
+        sample_paths=[],
+        stats=stats,
+        tickers_used=tickers_used,
+        missing_tickers=missing,
+        error=error,
+    )

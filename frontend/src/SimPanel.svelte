@@ -3,7 +3,8 @@
   import { api } from "./lib/api";
   import { fmtEur } from "./lib/format";
   import HistoricalChart from "./HistoricalChart.svelte";
-  import type { HistoricalResponse, SimScope, Selection } from "./types";
+  import ForecastChart from "./ForecastChart.svelte";
+  import type { HistoricalResponse, MonteCarloResponse, SimScope, Selection } from "./types";
 
   type SimType = "historical" | "scenario" | "montecarlo" | "combined";
 
@@ -12,8 +13,11 @@
   let selectedStockIds = $state<Record<string, boolean>>({});
   let simType = $state<SimType>("historical");
   let windowYears = $state(10);
+  let horizonYears = $state(5);
+  let nPaths = $state(5000);
   let running = $state(false);
   let result = $state<HistoricalResponse | null>(null);
+  let mcResult = $state<MonteCarloResponse | null>(null);
   let localErr = $state<string | null>(null);
 
   function currentSelection(): Selection {
@@ -45,11 +49,21 @@
   }
 
   async function run() {
-    if (simType !== "historical") return;
     localErr = null;
     running = true;
     try {
-      result = await api.simHistorical({ selection: currentSelection(), window_years: windowYears });
+      if (simType === "historical") {
+        result = await api.simHistorical({ selection: currentSelection(), window_years: windowYears });
+        mcResult = null;
+      } else if (simType === "montecarlo") {
+        mcResult = await api.simMonteCarlo({
+          selection: currentSelection(),
+          horizon_years: horizonYears,
+          n_paths: nPaths,
+        });
+        result = null;
+        if (mcResult.error) localErr = mcResult.error;
+      }
     } catch (e) {
       localErr = (e as Error).message;
     } finally {
@@ -79,19 +93,39 @@
     <div class="tabs" role="tablist" aria-label="Sim-Typ">
       <button class:active={simType === "historical"} onclick={() => (simType = "historical")}>Historisch</button>
       <button class:active={simType === "scenario"} onclick={() => (simType = "scenario")} disabled title="Phase 6b">Szenario</button>
-      <button class:active={simType === "montecarlo"} onclick={() => (simType = "montecarlo")} disabled title="Phase 6c">Monte Carlo</button>
+      <button class:active={simType === "montecarlo"} onclick={() => (simType = "montecarlo")} title="Forward-Sim mit GBM">Monte Carlo</button>
       <button class:active={simType === "combined"} onclick={() => (simType = "combined")} disabled title="Phase 6d">Kombiniert</button>
     </div>
 
-    <label class="window" title="Wieviel Historie geladen wird. Sichtbarer Bereich danach mit Toolbar/Pfeiltasten">
-      Daten:
-      <select bind:value={windowYears} disabled={simType !== "historical"}>
-        <option value={1}>1 Jahr</option>
-        <option value={3}>3 Jahre</option>
-        <option value={5}>5 Jahre</option>
-        <option value={10}>10 Jahre (max)</option>
-      </select>
-    </label>
+    {#if simType === "historical"}
+      <label class="window" title="Wieviel Historie geladen wird. Sichtbarer Bereich danach mit Toolbar/Pfeiltasten">
+        Daten:
+        <select bind:value={windowYears}>
+          <option value={1}>1 Jahr</option>
+          <option value={3}>3 Jahre</option>
+          <option value={5}>5 Jahre</option>
+          <option value={10}>10 Jahre (max)</option>
+        </select>
+      </label>
+    {:else if simType === "montecarlo"}
+      <label class="window">
+        Horizont:
+        <select bind:value={horizonYears}>
+          <option value={1}>1 Jahr</option>
+          <option value={3}>3 Jahre</option>
+          <option value={5}>5 Jahre</option>
+          <option value={10}>10 Jahre</option>
+        </select>
+      </label>
+      <label class="window">
+        Pfade:
+        <select bind:value={nPaths}>
+          <option value={1000}>1.000</option>
+          <option value={5000}>5.000</option>
+          <option value={10000}>10.000</option>
+        </select>
+      </label>
+    {/if}
   </div>
 
   <div class="control-row">
@@ -145,6 +179,27 @@
 
   {#if localErr}
     <div class="err">{localErr}</div>
+  {/if}
+
+  {#if mcResult && simType === "montecarlo"}
+    {#if mcResult.dates.length === 0}
+      <p class="empty">Keine Daten ({mcResult.error ?? "—"}).</p>
+    {:else}
+      <ForecastChart dates={mcResult.dates} bands={mcResult.bands} sample_paths={mcResult.sample_paths} />
+      <div class="metrics">
+        <div class="metric"><span class="m-label">Start (heute)</span><span class="m-value">{fmtEur(mcResult.stats.start_value)}</span></div>
+        <div class="metric"><span class="m-label">P5 Ende</span><span class="m-value down">{fmtEur(mcResult.stats.p5_end)}</span></div>
+        <div class="metric"><span class="m-label">Median Ende</span><span class="m-value">{fmtEur(mcResult.stats.median_end)}</span></div>
+        <div class="metric"><span class="m-label">P95 Ende</span><span class="m-value up">{fmtEur(mcResult.stats.p95_end)}</span></div>
+        <div class="metric"><span class="m-label">Erwartet</span><span class="m-value">{fmtEur(mcResult.stats.expected_end)}</span></div>
+        <div class="metric"><span class="m-label">Δ Median</span><span class="m-value {colorClass(mcResult.stats.median_end - mcResult.stats.start_value)}">{pct(((mcResult.stats.median_end / Math.max(1e-9, mcResult.stats.start_value)) - 1) * 100)}</span></div>
+        <div class="metric"><span class="m-label">Pfade × Tage</span><span class="m-value">{mcResult.stats.n_paths.toLocaleString("de-DE")} × {mcResult.stats.horizon_days}</span></div>
+        <div class="metric"><span class="m-label">Historie</span><span class="m-value">{mcResult.stats.n_history_days} d</span></div>
+      </div>
+      {#if mcResult.missing_tickers.length}
+        <p class="hint">Ohne Historie: {mcResult.missing_tickers.join(", ")}</p>
+      {/if}
+    {/if}
   {/if}
 
   {#if result && simType === "historical"}

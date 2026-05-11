@@ -74,18 +74,16 @@ def _fetch_history(tickers: list[str], window_years: int) -> pd.DataFrame:
     return pd.DataFrame(cols).dropna(how="all")
 
 
-def compute(
-    holdings: Iterable[ResolvedHolding],
-    window_years: int = 5,
-) -> HistoricalResult:
-    holdings = list(holdings)
+def fetch_eur_series_per_holding(
+    holdings: list[ResolvedHolding],
+    window_years: int,
+) -> tuple[pd.DataFrame, list[str], list[str]]:
+    """Pro Holding eine EUR-Wert-Zeitreihe (= qty * native_price / fx_to_eur).
+
+    Returns (df, tickers_used, missing_tickers). Spalten = stock_id.
+    """
     if not holdings:
-        return HistoricalResult(
-            series=HistoricalSeries(dates=[], values_eur=[]),
-            metrics=_empty_metrics(),
-            tickers_used=[],
-            missing_tickers=[],
-        )
+        return pd.DataFrame(), [], []
 
     stock_tickers = sorted({h.ticker for h in holdings})
     currencies = {h.currency for h in holdings}
@@ -93,22 +91,13 @@ def compute(
 
     history = _fetch_history(stock_tickers + fx_tickers, window_years)
     if history.empty:
-        return HistoricalResult(
-            series=HistoricalSeries(dates=[], values_eur=[]),
-            metrics=_empty_metrics(),
-            tickers_used=[],
-            missing_tickers=stock_tickers,
-        )
+        return pd.DataFrame(), [], stock_tickers
 
-    # forward-fill: an Tagen ohne Notiz (Börse zu / Feiertag) den letzten Kurs nehmen.
-    # backward-fill für Anfangs-NaNs bei verschieden langen Historien.
     history = history.sort_index().ffill().bfill()
-
     present = set(history.columns)
     missing = sorted(t for t in stock_tickers if t not in present)
     tickers_used = sorted(t for t in stock_tickers if t in present)
 
-    # FX-Serien: ccy → Faktor pro Tag (1.0 für EUR)
     fx_series: dict[str, pd.Series] = {"EUR": pd.Series(1.0, index=history.index)}
     for ccy in currencies:
         if ccy == "EUR":
@@ -117,17 +106,34 @@ def compute(
         if ft in history.columns:
             fx_series[ccy] = history[ft].replace(0.0, np.nan).ffill().bfill()
         else:
-            # FX nicht abrufbar — Konstante 1 als Fallback (verfälscht, aber kein Crash)
             fx_series[ccy] = pd.Series(1.0, index=history.index)
 
-    # Equity pro Tag
-    eq = pd.Series(0.0, index=history.index)
+    cols: dict[str, pd.Series] = {}
     for h in holdings:
         if h.ticker not in present:
             continue
-        eq = eq + (history[h.ticker] * h.quantity / fx_series[h.currency])
+        cols[h.stock_id] = history[h.ticker] * h.quantity / fx_series[h.currency]
 
-    eq = eq.dropna()
+    if not cols:
+        return pd.DataFrame(), tickers_used, missing
+    return pd.DataFrame(cols).dropna(how="all"), tickers_used, missing
+
+
+def compute(
+    holdings: Iterable[ResolvedHolding],
+    window_years: int = 5,
+) -> HistoricalResult:
+    holdings = list(holdings)
+    df, tickers_used, missing = fetch_eur_series_per_holding(holdings, window_years)
+    if df.empty:
+        return HistoricalResult(
+            series=HistoricalSeries(dates=[], values_eur=[]),
+            metrics=_empty_metrics(),
+            tickers_used=tickers_used,
+            missing_tickers=missing,
+        )
+
+    eq = df.sum(axis=1).dropna()
     if eq.empty:
         return HistoricalResult(
             series=HistoricalSeries(dates=[], values_eur=[]),

@@ -3,6 +3,8 @@ import type {
   EstimateIn,
   HistoricalRequest,
   HistoricalResponse,
+  MonteCarloRequest,
+  MonteCarloResponse,
   Portfolio,
   PricesResponse,
   StocksResponse,
@@ -47,4 +49,10 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).then((r) => jsonOrThrow<HistoricalResponse>(r)),
+  simMonteCarlo: (body: MonteCarloRequest) =>
+    fetch("/api/sim/montecarlo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => jsonOrThrow<MonteCarloResponse>(r)),
 };

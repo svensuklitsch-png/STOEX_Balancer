@@ -106,3 +106,37 @@ export interface HistoricalResponse {
   selection: Selection;
   window_years: number;
 }
+
+export interface MonteCarloRequest {
+  selection: Selection;
+  horizon_years: number;
+  n_paths: number;
+  history_window_years?: number;
+  seed?: number | null;
+}
+
+export interface MonteCarloStats {
+  start_value: number;
+  median_end: number;
+  p5_end: number;
+  p25_end: number;
+  p75_end: number;
+  p95_end: number;
+  expected_end: number;
+  n_paths: number;
+  horizon_days: number;
+  n_history_days: number;
+}
+
+export interface MonteCarloResponse {
+  dates: string[];
+  percentiles: number[];
+  bands: Record<string, number[]>;
+  sample_paths: number[][];
+  stats: MonteCarloStats;
+  tickers_used: string[];
+  missing_tickers: string[];
+  selection: Selection;
+  horizon_years: number;
+  error: string | null;
+}

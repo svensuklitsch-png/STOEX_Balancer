@@ -30,16 +30,18 @@
   let scResult = $state<ScenarioSimResponse | null>(null);
   let localErr = $state<string | null>(null);
 
-  /** Pro Szenario-ID: angehakt / Skala (%) / Dauer (Monate). */
-  type ScConfig = { checked: boolean; scale_pct: number; duration_months: number };
+  /** Pro Szenario-ID: angehakt / Skala (%) / Start (Monate ab heute) / Dauer (Monate). */
+  type ScConfig = { checked: boolean; scale_pct: number; start_months: number; duration_months: number };
   let scConfigs = $state<Record<string, ScConfig>>({});
 
   function configFor(id: string): ScConfig {
-    return scConfigs[id] ?? { checked: false, scale_pct: 100, duration_months: 3 };
+    return scConfigs[id] ?? { checked: false, scale_pct: 100, start_months: 0, duration_months: 3 };
   }
   function setConfig(id: string, patch: Partial<ScConfig>) {
     scConfigs = { ...scConfigs, [id]: { ...configFor(id), ...patch } };
   }
+  // ~21 Handelstage/Monat
+  const TRADING_DAYS_PER_MONTH = 21;
   const selectedScenarios = $derived<ScenarioConfigInput[]>(
     store.scenarios
       .filter((s) => configFor(s.id).checked)
@@ -48,7 +50,8 @@
         return {
           id: s.id,
           scale: c.scale_pct / 100,
-          duration_days: Math.max(0, Math.round(c.duration_months * 21)), // ~21 Handelstage/Monat
+          duration_days: Math.max(0, Math.round(c.duration_months * TRADING_DAYS_PER_MONTH)),
+          offset_days: Math.max(0, Math.round(c.start_months * TRADING_DAYS_PER_MONTH)),
         };
       }),
   );
@@ -280,7 +283,15 @@
                      disabled={!cfg.checked} />
               <span class="unit">%</span>
             </label>
-            <label class="param" title="Über welchen Zeitraum sich der Schock entfaltet (in Monaten). 0 = quasi sofort.">
+            <label class="param" title="Wann der Schock einsetzt (Monate ab heute). 0 = sofort.">
+              <span>Start</span>
+              <input type="number" min="0" max="240" step="1"
+                     value={cfg.start_months}
+                     oninput={(e) => setConfig(sc.id, { start_months: parseFloat((e.target as HTMLInputElement).value) || 0 })}
+                     disabled={!cfg.checked} />
+              <span class="unit">M</span>
+            </label>
+            <label class="param" title="Über welchen Zeitraum sich der Schock entfaltet (in Monaten).">
               <span>Dauer</span>
               <input type="number" min="0" max="60" step="1"
                      value={cfg.duration_months}
@@ -626,8 +637,8 @@
   }
   .sc-row {
     display: grid;
-    grid-template-columns: minmax(11rem, 1.5fr) minmax(9rem, 2fr) auto auto;
-    gap: 0.55rem;
+    grid-template-columns: minmax(10rem, 1.3fr) minmax(8rem, 1.7fr) auto auto auto;
+    gap: 0.45rem;
     align-items: center;
     padding: 0.4rem 0.5rem;
     background: #161a21;

@@ -14,8 +14,74 @@
   let err = $state<string | null>(null);
   let info = $state<string | null>(null);
 
+  // Edit-Modus
+  let editingId = $state<string | null>(null);
+  let editName = $state("");
+  let editColor = $state<string>(PALETTE[0]);
+  let editShocks = $state<Record<string, number>>({});
+  let editAddBatchId = $state<string>("");
+  let editSaving = $state(false);
+
   const currentShocks = $derived(store.stressByBatch);
   const hasCurrentStress = $derived(Object.keys(currentShocks).length > 0);
+
+  function startEdit(id: string) {
+    const sc = store.scenarios.find((s) => s.id === id);
+    if (!sc) return;
+    editingId = id;
+    editName = sc.name;
+    editColor = sc.color;
+    editShocks = { ...sc.shocks };
+    editAddBatchId = "";
+    err = null;
+  }
+
+  function cancelEdit() {
+    editingId = null;
+  }
+
+  function setEditShock(bid: string, pct: number) {
+    editShocks = { ...editShocks, [bid]: Math.max(-100, Math.min(200, pct)) };
+  }
+
+  function removeEditShock(bid: string) {
+    const { [bid]: _gone, ...rest } = editShocks;
+    editShocks = rest;
+  }
+
+  function addEditShock() {
+    if (!editAddBatchId) return;
+    if (editAddBatchId in editShocks) return;
+    editShocks = { ...editShocks, [editAddBatchId]: 0 };
+    editAddBatchId = "";
+  }
+
+  const editAvailableBatches = $derived(
+    store.portfolio.batches.filter((b) => !(b.id in editShocks)),
+  );
+
+  async function saveEdit() {
+    if (!editingId) return;
+    err = null;
+    const name = editName.trim();
+    if (!name) {
+      err = "Name darf nicht leer sein.";
+      return;
+    }
+    editSaving = true;
+    const updated = await store.updateScenario(editingId, {
+      name,
+      color: editColor,
+      shocks: editShocks,
+    });
+    editSaving = false;
+    if (updated) {
+      info = `"${updated.name}" aktualisiert.`;
+      editingId = null;
+    } else {
+      err = "Speichern fehlgeschlagen.";
+    }
+  }
 
   function batchName(id: string): string {
     return store.portfolio.batches.find((b) => b.id === id)?.name ?? id;
@@ -116,8 +182,66 @@
               </div>
               <div class="sc-actions">
                 <button class="primary small" onclick={() => apply(sc.id)} title="Slider auf diese Werte setzen">Anwenden</button>
+                <button class="ghost small" onclick={() => startEdit(sc.id)} title="Bearbeiten" aria-label="Bearbeiten">✎</button>
                 <button class="danger small" onclick={() => confirmDelete(sc.id, sc.name)} aria-label="Löschen">✕</button>
               </div>
+
+              {#if editingId === sc.id}
+                <div class="edit-form">
+                  <div class="edit-row">
+                    <label class="grow">
+                      <span>Name</span>
+                      <input type="text" bind:value={editName} disabled={editSaving} />
+                    </label>
+                    <div class="palette" role="radiogroup" aria-label="Farbe">
+                      {#each PALETTE as c}
+                        <button type="button" class="swatch" class:active={c === editColor}
+                                style:background={c} onclick={() => (editColor = c)} aria-label={c}></button>
+                      {/each}
+                    </div>
+                  </div>
+
+                  <div class="edit-shocks">
+                    <div class="shocks-head">Schocks pro Batch</div>
+                    {#if Object.keys(editShocks).length === 0}
+                      <p class="hint">Keine Schocks — fügen Sie unten Batches hinzu.</p>
+                    {/if}
+                    {#each Object.entries(editShocks) as [bid, pct] (bid)}
+                      {@const bc = batchColor(bid)}
+                      {@const exists = bc !== undefined}
+                      <div class="shock-edit-row">
+                        {#if bc}<span class="dot" style:background={bc}></span>{:else}<span class="dot missing"></span>{/if}
+                        <span class="bn" class:missing={!exists}>{batchName(bid)}</span>
+                        <input type="number" min="-100" max="200" step="1"
+                               value={pct}
+                               oninput={(e) => setEditShock(bid, parseFloat((e.target as HTMLInputElement).value) || 0)}
+                               disabled={editSaving} />
+                        <span class="unit">%</span>
+                        <button type="button" class="danger small" onclick={() => removeEditShock(bid)} aria-label="Entfernen">✕</button>
+                      </div>
+                    {/each}
+
+                    {#if editAvailableBatches.length > 0}
+                      <div class="shock-add-row">
+                        <select bind:value={editAddBatchId} disabled={editSaving}>
+                          <option value="">— Batch hinzufügen —</option>
+                          {#each editAvailableBatches as b (b.id)}
+                            <option value={b.id}>{b.name}</option>
+                          {/each}
+                        </select>
+                        <button type="button" class="ghost small" onclick={addEditShock} disabled={!editAddBatchId || editSaving}>+ Hinzufügen</button>
+                      </div>
+                    {/if}
+                  </div>
+
+                  <div class="edit-actions">
+                    <button type="button" class="secondary" onclick={cancelEdit} disabled={editSaving}>Abbrechen</button>
+                    <button type="button" class="primary" onclick={saveEdit} disabled={editSaving}>
+                      {editSaving ? "…" : "Übernehmen"}
+                    </button>
+                  </div>
+                </div>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -233,6 +357,107 @@
     border-radius: 5px; padding: 0.25rem 0.5rem; font-size: 0.78rem; cursor: pointer;
   }
   .danger.small:hover { color: #ff6b6b; border-color: #ff6b6b; }
+  .ghost.small {
+    background: none; color: #a8b0bb; border: 1px solid #2a2e36;
+    border-radius: 5px; padding: 0.25rem 0.5rem; font-size: 0.78rem; cursor: pointer;
+  }
+  .ghost.small:hover { color: #3b82f6; border-color: #3b82f6; }
+  .ghost.small:disabled { opacity: 0.4; cursor: not-allowed; }
+  .secondary {
+    background: none; color: #a8b0bb; border: 1px solid #2a2e36;
+    border-radius: 5px; padding: 0.4rem 0.9rem; font-size: 0.85rem; cursor: pointer;
+  }
+  .secondary:hover { background: #1c2129; color: #e6e6e6; }
+
+  /* Edit-Form innerhalb der List-Item-Grid */
+  .edit-form {
+    grid-column: 1 / -1;
+    margin-top: 0.4rem;
+    padding: 0.6rem;
+    background: #0f1115;
+    border: 1px solid #2a2e36;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .edit-row {
+    display: flex;
+    gap: 0.6rem;
+    align-items: end;
+    flex-wrap: wrap;
+  }
+  .shocks-head {
+    color: #a8b0bb;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.2rem;
+  }
+  .edit-shocks {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .shock-edit-row {
+    display: grid;
+    grid-template-columns: 0.6rem 1fr 4.5rem auto 1.8rem;
+    gap: 0.4rem;
+    align-items: center;
+    padding: 0.2rem 0.4rem;
+    background: #161a21;
+    border-radius: 4px;
+  }
+  .shock-edit-row .bn {
+    color: #e6e6e6;
+    font-size: 0.85rem;
+  }
+  .shock-edit-row .bn.missing {
+    opacity: 0.5;
+    text-decoration: line-through;
+  }
+  .shock-edit-row .dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+  }
+  .shock-edit-row .dot.missing {
+    background: #5a2a30;
+  }
+  .shock-edit-row input {
+    background: #0f1115;
+    border: 1px solid #2a2e36;
+    color: #e6e6e6;
+    border-radius: 3px;
+    padding: 0.2rem 0.35rem;
+    font-size: 0.85rem;
+    text-align: right;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  }
+  .shock-edit-row .unit {
+    color: #6b7280;
+    font-size: 0.78rem;
+  }
+  .shock-add-row {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    margin-top: 0.2rem;
+  }
+  .shock-add-row select {
+    flex: 1;
+    background: #0f1115;
+    border: 1px solid #2a2e36;
+    color: #e6e6e6;
+    border-radius: 4px;
+    padding: 0.25rem 0.45rem;
+    font-size: 0.85rem;
+  }
+  .edit-actions {
+    display: flex;
+    gap: 0.4rem;
+    justify-content: flex-end;
+  }
   .err {
     background: #3a1f23; color: #ff8a8a; border: 1px solid #5a2a30;
     padding: 0.4rem 0.6rem; border-radius: 5px; font-size: 0.85rem; margin: 0;

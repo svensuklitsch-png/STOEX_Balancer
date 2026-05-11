@@ -136,6 +136,39 @@ def test_scenario_echo_in_response(client):
     assert ids == {"sc_crash", "sc_bull"}
 
 
+def test_scenario_offset_delays_drawdown(client):
+    """Mit offset_days=60 sollte der Median in den ersten 60 Tagen ~unverändert sein
+    und erst danach in die Rampe fallen."""
+    base = {
+        "selection": {"scope": "portfolio"}, "horizon_years": 1, "n_paths": 1000, "seed": 42,
+    }
+    no_offset = client.post("/api/sim/scenario", json={
+        **base, "scenarios": [{"id": "sc_crash", "scale": 1.0, "duration_days": 60, "offset_days": 0}],
+    }).json()
+    with_offset = client.post("/api/sim/scenario", json={
+        **base, "scenarios": [{"id": "sc_crash", "scale": 1.0, "duration_days": 60, "offset_days": 60}],
+    }).json()
+    # Tag 30: ohne Offset bereits zur Hälfte im Rücksetzer, mit Offset noch unverändert
+    assert with_offset["bands"]["50"][30] > no_offset["bands"]["50"][30] * 1.05
+    # Tag 120: beide Rampen fertig — die Werte sollten ähnlich sein (gleicher kumulativer Schock,
+    # nur zeitversetzt). Wir prüfen nur, dass beide ähnlich tief sind.
+    a = no_offset["bands"]["50"][120]
+    b = with_offset["bands"]["50"][120]
+    # Sehr lockere Toleranz, da MC-Pfade rauschen
+    assert abs(a - b) / max(abs(a), abs(b)) < 0.20
+
+
+def test_scenario_offset_beyond_horizon_no_effect(client):
+    """offset_days > horizon → kein Effekt erkennbar."""
+    base = {"selection": {"scope": "portfolio"}, "horizon_years": 1, "n_paths": 500, "seed": 42}
+    no_sc = client.post("/api/sim/scenario", json={**base, "scenarios": []}).json()
+    far = client.post("/api/sim/scenario", json={
+        **base, "scenarios": [{"id": "sc_crash", "scale": 1.0, "duration_days": 60, "offset_days": 500}],
+    }).json()
+    # Horizon 1y = 252 Tage, Offset 500 → komplett außerhalb
+    assert no_sc["bands"]["50"][251] == pytest.approx(far["bands"]["50"][251], rel=1e-4)
+
+
 def test_scenario_two_offsetting_partially_cancel(client):
     """Crash + Bull mit gleicher Dauer und Skala sollten sich teilweise auslöschen."""
     payload_only_crash = {

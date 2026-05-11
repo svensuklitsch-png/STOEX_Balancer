@@ -63,10 +63,11 @@ class CombinedRequest(MonteCarloRequest):
 
 
 class ScenarioConfigInput(BaseModel):
-    """Pro Szenario: ob aktiv, Skala (0..2 = 0..200%), Dauer in Tagen."""
+    """Pro Szenario: ob aktiv, Skala (0..2 = 0..200%), Dauer in Tagen, Start-Offset in Tagen."""
     id: str
     scale: float = Field(default=1.0, ge=0.0, le=2.0)
     duration_days: int = Field(default=90, ge=0, le=20 * 252)
+    offset_days: int = Field(default=0, ge=0, le=20 * 252)
 
 
 class ScenarioSimRequest(MonteCarloRequest):
@@ -130,7 +131,9 @@ def sim_scenario(req: ScenarioSimRequest) -> dict:
         for b in portfolio.get("batches", [])
     }
     configs = [
-        scenario_sim.ScenarioConfig(id=c.id, scale=c.scale, duration_days=c.duration_days)
+        scenario_sim.ScenarioConfig(
+            id=c.id, scale=c.scale, duration_days=c.duration_days, offset_days=c.offset_days
+        )
         for c in req.scenarios
     ]
     result = scenario_sim.compute(

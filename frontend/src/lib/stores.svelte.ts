@@ -13,6 +13,7 @@ import type {
   Quote,
   Scenario,
   ScenarioIn,
+  ScenarioPatch,
   StockIn,
   StockNode,
   StockPatch,
@@ -336,6 +337,17 @@ function createStore() {
     }
   }
 
+  async function updateScenario(id: string, patch: ScenarioPatch): Promise<Scenario | null> {
+    try {
+      const updated = await api.patchScenario(id, patch);
+      scenarios = scenarios.map((s) => (s.id === id ? updated : s));
+      return updated;
+    } catch (e) {
+      error = (e as Error).message;
+      return null;
+    }
+  }
+
   async function deleteScenario(id: string): Promise<void> {
     try {
       await api.deleteScenario(id);
@@ -483,6 +495,7 @@ function createStore() {
       scenariosModalOpen = false;
     },
     saveScenario,
+    updateScenario,
     deleteScenario,
     applyScenario,
     reloadScenarios,

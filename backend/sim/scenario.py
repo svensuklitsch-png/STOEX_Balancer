@@ -21,10 +21,11 @@ from backend.sim import montecarlo
 
 @dataclass
 class ScenarioConfig:
-    """Pro angewähltem Szenario: Skala (0..2.0) und Dauer in Tagen."""
+    """Pro angewähltem Szenario: Skala (0..2.0), Dauer in Tagen, optionaler Start-Offset in Tagen."""
     id: str
     scale: float
     duration_days: int
+    offset_days: int = 0
 
 
 def build_drift_schedule(
@@ -54,29 +55,36 @@ def build_drift_schedule(
         if sc is None:
             continue
         if cfg.duration_days <= 0:
-            # Sofort-Schock wird nicht via Drift-Schedule abgebildet (das macht Combined).
-            # Wir mappen duration=0 -> duration=1 (kompakte 1-Tag-Rampe), damit der
-            # Szenario-Tab im UI immer einheitlich funktioniert.
+            # duration=0 → kompakte 1-Tag-Rampe.
             duration = 1
         else:
-            duration = min(cfg.duration_days, horizon_days)
+            duration = cfg.duration_days
+
+        offset = max(0, cfg.offset_days)
+        # Effektiv aktiver Bereich [offset, offset+duration) ∩ [0, horizon_days)
+        start = min(offset, horizon_days)
+        end = min(offset + duration, horizon_days)
+        active_days = end - start
+        if active_days <= 0:
+            # Komplett außerhalb des Horizonts → nichts zu tun
+            continue
 
         for batch_id, pct in (sc.get("shocks") or {}).items():
             scaled_pct = pct * cfg.scale
-            # 1 + scaled_pct/100 = 0 oder negativ → log undefined.
             factor = 1.0 + scaled_pct / 100.0
             if factor <= 0.0:
                 factor = 1e-6
             total_log = math.log(factor)
+            # per_day bezieht sich auf die volle (geplante) Dauer, auch wenn der
+            # Horizont sie abschneidet — Halb-im-Horizont bedeutet halber Schock.
             per_day = total_log / duration
 
             for stock_id in holdings_by_batch.get(batch_id, []):
                 if stock_id not in held_ids:
                     continue
                 arr = drifts.setdefault(stock_id, [0.0] * horizon_days)
-                for t in range(duration):
-                    if t < horizon_days:
-                        arr[t] += per_day
+                for t in range(start, end):
+                    arr[t] += per_day
     return drifts
 
 

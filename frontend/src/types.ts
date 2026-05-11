@@ -184,6 +184,7 @@ export interface ScenarioConfigInput {
   id: string;
   scale: number;          // 0..2 (= 0..200 %)
   duration_days: number;  // 0..5040
+  offset_days: number;    // 0..5040, Startzeitpunkt
 }
 
 export interface ScenarioSimRequest extends MonteCarloRequest {

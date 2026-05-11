@@ -1,0 +1,30 @@
+[project]
+name = "stoex-balancer"
+version = "0.1.0"
+description = "Aktienportfolio-Analyse mit Drag&Drop, Batches, Simulationen"
+requires-python = ">=3.9"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "pydantic>=2.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+]
+# Phase 3 fügt yfinance, numpy, pandas hinzu — bewusst noch nicht hier,
+# damit Phase 1 schnell und schlank installiert.
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["backend*"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["."]

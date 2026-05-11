@@ -1,0 +1,79 @@
+{
+  "tree": [
+    {
+      "id": "grp_tech_us",
+      "type": "group",
+      "name": "Tech US",
+      "children": [
+        {
+          "id": "stk_nvda",
+          "type": "stock",
+          "ticker": "NVDA",
+          "name": "NVIDIA",
+          "currency": "USD",
+          "asset_class": "stock",
+          "analyst_estimates": []
+        },
+        {
+          "id": "stk_msft",
+          "type": "stock",
+          "ticker": "MSFT",
+          "name": "Microsoft",
+          "currency": "USD",
+          "asset_class": "stock",
+          "analyst_estimates": []
+        },
+        {
+          "id": "stk_aapl",
+          "type": "stock",
+          "ticker": "AAPL",
+          "name": "Apple",
+          "currency": "USD",
+          "asset_class": "stock",
+          "analyst_estimates": []
+        }
+      ]
+    },
+    {
+      "id": "grp_dax",
+      "type": "group",
+      "name": "Deutschland",
+      "children": [
+        {
+          "id": "stk_sap",
+          "type": "stock",
+          "ticker": "SAP.DE",
+          "name": "SAP SE",
+          "currency": "EUR",
+          "asset_class": "stock",
+          "analyst_estimates": []
+        },
+        {
+          "id": "stk_siemens",
+          "type": "stock",
+          "ticker": "SIE.DE",
+          "name": "Siemens AG",
+          "currency": "EUR",
+          "asset_class": "stock",
+          "analyst_estimates": []
+        }
+      ]
+    },
+    {
+      "id": "grp_etfs",
+      "type": "group",
+      "name": "ETFs",
+      "children": [
+        {
+          "id": "etf_vwce",
+          "type": "stock",
+          "ticker": "VWCE.DE",
+          "name": "Vanguard FTSE All-World UCITS ETF",
+          "currency": "EUR",
+          "asset_class": "etf",
+          "analyst_estimates": []
+        }
+      ]
+    }
+  ]
+}

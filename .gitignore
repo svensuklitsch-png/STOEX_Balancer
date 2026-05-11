@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# App-Daten (lokal, nicht ins Repo)
+data/portfolio.json
+data/scenarios.json
+data/settings.json
+data/prices.db
+data/backups/
+
+# Aber Beispiel-Stamm-Liste committen
+!data/stocks.json

@@ -33,6 +33,8 @@ function createStore() {
   let saving = $state(false);
   let refreshingPrices = $state(false);
   let modalStockId = $state<string | null>(null);
+  /** Stress-Schock pro Batch in Prozent. 0 = unverändert. Nur in-memory (Phase 6 speichert Szenarien). */
+  let stressByBatch = $state<Record<string, number>>({});
 
   const stockIndex = $derived(buildStockIndex(tree));
 
@@ -85,6 +87,39 @@ function createStore() {
 
   function portfolioValueEur(): number {
     return portfolio.batches.reduce((sum, b) => sum + batchValueEur(b), 0);
+  }
+
+  // ---- Stress-Logik -----------------------------------------------------
+
+  function stressPct(batchId: string): number {
+    return stressByBatch[batchId] ?? 0;
+  }
+  function setStress(batchId: string, pct: number) {
+    const clamped = Math.max(-100, Math.min(200, pct));
+    if (clamped === 0) {
+      const { [batchId]: _drop, ...rest } = stressByBatch;
+      stressByBatch = rest;
+    } else {
+      stressByBatch = { ...stressByBatch, [batchId]: clamped };
+    }
+  }
+  function resetAllStress() {
+    stressByBatch = {};
+  }
+  function anyStressActive(): boolean {
+    return Object.keys(stressByBatch).length > 0;
+  }
+
+  /** Wert eines Holdings unter Berücksichtigung des Batch-Stress. */
+  function stressedHoldingValueEur(batchId: string, stockId: string, quantity: number): number {
+    const base = holdingValueEur(stockId, quantity);
+    return base * (1 + stressPct(batchId) / 100);
+  }
+  function stressedBatchValueEur(batch: Batch): number {
+    return batchValueEur(batch) * (1 + stressPct(batch.id) / 100);
+  }
+  function stressedPortfolioValueEur(): number {
+    return portfolio.batches.reduce((sum, b) => sum + stressedBatchValueEur(b), 0);
   }
 
   /** Initialisiert / re-synchronisiert die DnD-Arrays aus dem Portfolio. */
@@ -257,6 +292,13 @@ function createStore() {
     holdingValueEur,
     batchValueEur,
     portfolioValueEur,
+    stressPct,
+    setStress,
+    resetAllStress,
+    anyStressActive,
+    stressedHoldingValueEur,
+    stressedBatchValueEur,
+    stressedPortfolioValueEur,
     refreshPrices,
     load,
     setLibItems,

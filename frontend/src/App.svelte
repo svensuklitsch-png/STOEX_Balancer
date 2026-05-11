@@ -18,7 +18,21 @@
     <h1>stoex_balancer</h1>
     <div class="total">
       <span class="total-label">Total</span>
-      <span class="total-value">{fmtEur(store.portfolioValueEur())}</span>
+      {#if store.anyStressActive()}
+        {@const base = store.portfolioValueEur()}
+        {@const stressed = store.stressedPortfolioValueEur()}
+        {@const delta = stressed - base}
+        {@const pct = base !== 0 ? (delta / base) * 100 : 0}
+        <span class="total-value stressed">{fmtEur(stressed)}</span>
+        <span class="delta" class:up={delta >= 0} class:down={delta < 0}>
+          {delta >= 0 ? "+" : ""}{fmtEur(delta)} ({delta >= 0 ? "+" : ""}{pct.toFixed(1)}%)
+        </span>
+        <button class="reset-all" onclick={() => store.resetAllStress()} title="Alle Stresstests zurücksetzen">
+          ↺ Stress
+        </button>
+      {:else}
+        <span class="total-value">{fmtEur(store.portfolioValueEur())}</span>
+      {/if}
       {#if store.pricesAsOf}
         <span class="as-of" title="Kurs-Stand">{fmtTs(store.pricesAsOf)}</span>
       {/if}
@@ -100,6 +114,35 @@
     font-weight: 600;
     font-size: 1.05rem;
     color: #e6e6e6;
+    font-variant-numeric: tabular-nums;
+  }
+  .total-value.stressed {
+    color: #fbbf24;
+  }
+  .delta {
+    font-size: 0.8rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: #11141a;
+    font-variant-numeric: tabular-nums;
+  }
+  .delta.up {
+    color: #66d9a8;
+  }
+  .delta.down {
+    color: #ff8a8a;
+  }
+  .reset-all {
+    background: #2a1f0a;
+    color: #fbbf24;
+    border: 1px solid #5a3f10;
+    border-radius: 5px;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .reset-all:hover {
+    background: #3a2810;
   }
   .as-of {
     color: #6b7280;

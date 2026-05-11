@@ -62,6 +62,15 @@
     const h = batch.holdings.find((h) => h.stock_id === stockId);
     return h?.quantity ?? 0;
   }
+
+  let stress = $derived(store.stressPct(batch.id));
+  function onStressInput(ev: Event) {
+    const v = parseFloat((ev.target as HTMLInputElement).value);
+    if (!Number.isNaN(v)) store.setStress(batch.id, v);
+  }
+  function resetStress() {
+    store.setStress(batch.id, 0);
+  }
 </script>
 
 <section class="batch" style:--c={batch.color}>
@@ -79,10 +88,39 @@
       <button class="name" onclick={startRename} title="Klick zum Umbenennen">{batch.name}</button>
     {/if}
     <span class="count">{items().length}</span>
-    <span class="sum" title="Summe in EUR">{fmtEur(store.batchValueEur(batch))}</span>
+    <span class="sum" class:stressed={stress !== 0} title="Summe in EUR (mit Stress)">
+      {fmtEur(store.stressedBatchValueEur(batch))}
+    </span>
     <button class="icon" title="Farbe" onclick={() => (paletteOpen = !paletteOpen)}>🎨</button>
     <button class="icon danger" title="Löschen" onclick={confirmDelete}>✕</button>
   </header>
+
+  <div class="stress-row" class:active={stress !== 0}>
+    <span class="stress-label" title="Stress-Schock auf diesen Batch in %">Stress</span>
+    <input
+      type="range"
+      min="-100"
+      max="200"
+      step="5"
+      value={stress}
+      oninput={onStressInput}
+      aria-label="Stress in %"
+    />
+    <input
+      type="number"
+      class="stress-num"
+      min="-100"
+      max="200"
+      step="1"
+      value={stress}
+      oninput={onStressInput}
+      aria-label="Stress in % (numerisch)"
+    />
+    <span class="stress-unit">%</span>
+    {#if stress !== 0}
+      <button class="reset" onclick={resetStress} title="Stress zurücksetzen">↺</button>
+    {/if}
+  </div>
 
   {#if paletteOpen}
     <div class="palette">
@@ -122,8 +160,12 @@
             oninput={(e) => onQuantityChange(item.stock_id, e)}
             aria-label="Stückzahl"
           />
-          <span class="eur" title={`Kurs: ${store.prices[s.ticker]?.price.toFixed(2) ?? "—"} ${s.currency}`}>
-            {fmtEur(store.holdingValueEur(item.stock_id, qty), true)}
+          <span
+            class="eur"
+            class:stressed={stress !== 0}
+            title={`Kurs: ${store.prices[s.ticker]?.price.toFixed(2) ?? "—"} ${s.currency}${stress !== 0 ? ` · base: ${fmtEur(store.holdingValueEur(item.stock_id, qty), true)}` : ""}`}
+          >
+            {fmtEur(store.stressedHoldingValueEur(batch.id, item.stock_id, qty), true)}
           </span>
           <button
             type="button"
@@ -160,6 +202,11 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    transition: box-shadow 120ms, border-color 120ms;
+  }
+  .batch:has(.stress-row.active) {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
   }
   header {
     display: flex;
@@ -208,6 +255,64 @@
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     padding: 0 0.3rem;
+  }
+  .sum.stressed {
+    color: #fbbf24;
+  }
+  .stress-row {
+    display: grid;
+    grid-template-columns: auto 1fr 4rem auto auto;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.25rem 0.5rem;
+    background: #11141a;
+    border-radius: 5px;
+    color: #7a818a;
+    font-size: 0.8rem;
+  }
+  .stress-row.active {
+    background: #2a1f0a;
+    color: #fbbf24;
+  }
+  .stress-label {
+    user-select: none;
+  }
+  .stress-row input[type="range"] {
+    accent-color: #f59e0b;
+    margin: 0;
+  }
+  .stress-num {
+    background: #0f1115;
+    border: 1px solid #2a2e36;
+    color: #e6e6e6;
+    border-radius: 3px;
+    padding: 0.15rem 0.35rem;
+    font-size: 0.8rem;
+    text-align: right;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    width: 100%;
+  }
+  .stress-num:focus {
+    outline: none;
+    border-color: #f59e0b;
+  }
+  .stress-unit {
+    color: inherit;
+  }
+  .reset {
+    background: none;
+    border: 1px solid #2a2e36;
+    color: #fbbf24;
+    cursor: pointer;
+    padding: 0.05rem 0.4rem;
+    border-radius: 3px;
+    font-size: 0.85rem;
+  }
+  .reset:hover {
+    background: #2a1f0a;
+  }
+  .eur.stressed {
+    color: #fbbf24;
   }
   .icon {
     background: none;

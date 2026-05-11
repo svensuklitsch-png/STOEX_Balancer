@@ -39,8 +39,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-    height: 100%;
-    min-height: 0;
   }
   header {
     display: flex;
@@ -76,12 +74,9 @@
     background: #2563eb;
   }
   .batches {
-    flex: 1;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-    padding-right: 0.25rem;
   }
   .empty {
     text-align: center;

@@ -74,3 +74,35 @@ export interface PricesResponse {
   fx: Record<string, number>;
   as_of: string;
 }
+
+export type SimScope = "portfolio" | "batches" | "stocks";
+
+export interface Selection {
+  scope: SimScope;
+  ids?: string[];
+}
+
+export interface HistoricalRequest {
+  selection: Selection;
+  window_years?: number;
+}
+
+export interface HistoricalMetrics {
+  start_value: number;
+  end_value: number;
+  total_return_pct: number;
+  annualized_return_pct: number;
+  volatility_pct: number;
+  max_drawdown_pct: number;
+  days: number;
+}
+
+export interface HistoricalResponse {
+  dates: string[];
+  values_eur: number[];
+  metrics: HistoricalMetrics;
+  tickers_used: string[];
+  missing_tickers: string[];
+  selection: Selection;
+  window_years: number;
+}

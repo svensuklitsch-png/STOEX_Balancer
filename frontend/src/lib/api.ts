@@ -1,4 +1,12 @@
-import type { AnalystEstimate, EstimateIn, Portfolio, PricesResponse, StocksResponse } from "../types";
+import type {
+  AnalystEstimate,
+  EstimateIn,
+  HistoricalRequest,
+  HistoricalResponse,
+  Portfolio,
+  PricesResponse,
+  StocksResponse,
+} from "../types";
 
 async function jsonOrThrow<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -33,4 +41,10 @@ export const api = {
     );
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
   },
+  simHistorical: (body: HistoricalRequest) =>
+    fetch("/api/sim/historical", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => jsonOrThrow<HistoricalResponse>(r)),
 };

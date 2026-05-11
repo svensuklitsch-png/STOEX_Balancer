@@ -5,8 +5,10 @@
   import Library from "./Library.svelte";
   import Workspace from "./Workspace.svelte";
   import AnalystModal from "./AnalystModal.svelte";
+  import SimPanel from "./SimPanel.svelte";
 
-  let mobileLibOpen = $state(false);
+  type Pane = "lib" | "sim" | "work";
+  let mobilePane = $state<Pane>("work");
 
   onMount(() => {
     void store.load();
@@ -45,9 +47,11 @@
     >
       {store.refreshingPrices ? "⟳ lädt…" : "↻ Kurse"}
     </button>
-    <button class="mobile-toggle" onclick={() => (mobileLibOpen = !mobileLibOpen)}>
-      {mobileLibOpen ? "Workspace" : "Bibliothek"}
-    </button>
+    <div class="mobile-tabs" role="tablist" aria-label="Ansicht">
+      <button class:active={mobilePane === "lib"} onclick={() => (mobilePane = "lib")}>Bib</button>
+      <button class:active={mobilePane === "sim"} onclick={() => (mobilePane = "sim")}>Sim</button>
+      <button class:active={mobilePane === "work"} onclick={() => (mobilePane = "work")}>Batches</button>
+    </div>
   </header>
 
   {#if store.error}
@@ -57,8 +61,9 @@
   {#if store.loading}
     <p class="loading">Lade…</p>
   {:else}
-    <div class="layout" class:lib-open={mobileLibOpen}>
+    <div class="layout" data-pane={mobilePane}>
       <div class="pane lib"><Library /></div>
+      <div class="pane sim"><SimPanel /></div>
       <div class="pane work"><Workspace /></div>
     </div>
   {/if}
@@ -84,7 +89,7 @@
     display: flex;
     flex-direction: column;
     height: 100vh;
-    max-width: 1400px;
+    max-width: 1700px;
     margin: 0 auto;
     padding: 0.75rem;
     gap: 0.75rem;
@@ -167,15 +172,25 @@
     opacity: 0.5;
     cursor: wait;
   }
-  .mobile-toggle {
+  .mobile-tabs {
     display: none;
-    background: #1c2129;
-    color: #e6e6e6;
-    border: 1px solid #2a2e36;
-    border-radius: 5px;
-    padding: 0.3rem 0.7rem;
+    background: #11141a;
+    padding: 0.15rem;
+    border-radius: 6px;
+    gap: 0.1rem;
+  }
+  .mobile-tabs button {
+    background: none;
+    border: none;
+    color: #a8b0bb;
+    padding: 0.3rem 0.6rem;
+    border-radius: 4px;
     font-size: 0.8rem;
     cursor: pointer;
+  }
+  .mobile-tabs button.active {
+    background: #1d4ed8;
+    color: #fff;
   }
   .banner {
     padding: 0.5rem 0.75rem;
@@ -191,10 +206,11 @@
     color: #7a818a;
     padding: 1rem;
   }
+  /* Default: 3 Spalten — Library | Sim (Mitte) | Batches */
   .layout {
     flex: 1;
     display: grid;
-    grid-template-columns: minmax(220px, 320px) 1fr;
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(320px, 420px);
     gap: 0.75rem;
     min-height: 0;
   }
@@ -202,23 +218,34 @@
     background: #0f1115;
     min-height: 0;
     min-width: 0;
+    overflow-y: auto;
   }
 
+  /* Mittlere Breite: Library bleibt, Sim+Batches in einer Spalte gestapelt */
+  @media (max-width: 1099px) {
+    .layout {
+      grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+      grid-template-areas:
+        "lib sim"
+        "lib work";
+    }
+    .pane.lib { grid-area: lib; }
+    .pane.sim { grid-area: sim; }
+    .pane.work { grid-area: work; }
+  }
+
+  /* Schmal: nur ein Pane sichtbar, gesteuert über Tabs */
   @media (max-width: 720px) {
-    .mobile-toggle {
-      display: inline-block;
+    .mobile-tabs {
+      display: inline-flex;
     }
     .layout {
       grid-template-columns: 1fr;
+      grid-template-areas: "main";
     }
-    .pane.lib {
-      display: none;
-    }
-    .layout.lib-open .pane.lib {
-      display: block;
-    }
-    .layout.lib-open .pane.work {
-      display: none;
-    }
+    .pane { grid-area: main; display: none; }
+    .layout[data-pane="lib"] .pane.lib { display: block; }
+    .layout[data-pane="sim"] .pane.sim { display: block; }
+    .layout[data-pane="work"] .pane.work { display: block; }
   }
 </style>

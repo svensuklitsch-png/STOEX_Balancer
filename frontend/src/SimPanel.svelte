@@ -1,0 +1,382 @@
+<script lang="ts">
+  import { store } from "./lib/stores.svelte";
+  import { api } from "./lib/api";
+  import { fmtEur } from "./lib/format";
+  import HistoricalChart from "./HistoricalChart.svelte";
+  import type { HistoricalResponse, SimScope, Selection } from "./types";
+
+  type SimType = "historical" | "scenario" | "montecarlo" | "combined";
+
+  let scope = $state<SimScope>("portfolio");
+  let selectedBatchIds = $state<Record<string, boolean>>({});
+  let selectedStockIds = $state<Record<string, boolean>>({});
+  let simType = $state<SimType>("historical");
+  let windowYears = $state(10);
+  let running = $state(false);
+  let result = $state<HistoricalResponse | null>(null);
+  let localErr = $state<string | null>(null);
+
+  function currentSelection(): Selection {
+    if (scope === "batches") {
+      return { scope, ids: Object.entries(selectedBatchIds).filter(([, v]) => v).map(([k]) => k) };
+    }
+    if (scope === "stocks") {
+      return { scope, ids: Object.entries(selectedStockIds).filter(([, v]) => v).map(([k]) => k) };
+    }
+    return { scope: "portfolio" };
+  }
+
+  function selectionLooksEmpty(): boolean {
+    const s = currentSelection();
+    if (s.scope === "portfolio") return store.portfolio.batches.every((b) => b.holdings.length === 0);
+    if (!s.ids || s.ids.length === 0) return true;
+    return false;
+  }
+
+  function pct(v: number): string {
+    if (!isFinite(v)) return "—";
+    const sign = v >= 0 ? "+" : "";
+    return `${sign}${v.toFixed(1)} %`;
+  }
+
+  function colorClass(v: number): string {
+    if (!isFinite(v) || v === 0) return "";
+    return v > 0 ? "up" : "down";
+  }
+
+  async function run() {
+    if (simType !== "historical") return;
+    localErr = null;
+    running = true;
+    try {
+      result = await api.simHistorical({ selection: currentSelection(), window_years: windowYears });
+    } catch (e) {
+      localErr = (e as Error).message;
+    } finally {
+      running = false;
+    }
+  }
+
+  function setScope(s: SimScope) {
+    scope = s;
+    if (s === "batches") {
+      selectedBatchIds = Object.fromEntries(store.portfolio.batches.map((b) => [b.id, true]));
+    } else if (s === "stocks") {
+      const all: Record<string, boolean> = {};
+      for (const b of store.portfolio.batches) for (const h of b.holdings) all[h.stock_id] = true;
+      selectedStockIds = all;
+    }
+  }
+</script>
+
+<section class="sim">
+  <header>
+    <h2>Simulation</h2>
+    {#if running}<span class="muted">läuft…</span>{/if}
+  </header>
+
+  <div class="control-row">
+    <div class="tabs" role="tablist" aria-label="Sim-Typ">
+      <button class:active={simType === "historical"} onclick={() => (simType = "historical")}>Historisch</button>
+      <button class:active={simType === "scenario"} onclick={() => (simType = "scenario")} disabled title="Phase 6b">Szenario</button>
+      <button class:active={simType === "montecarlo"} onclick={() => (simType = "montecarlo")} disabled title="Phase 6c">Monte Carlo</button>
+      <button class:active={simType === "combined"} onclick={() => (simType = "combined")} disabled title="Phase 6d">Kombiniert</button>
+    </div>
+
+    <label class="window" title="Wieviel Historie geladen wird. Sichtbarer Bereich danach mit Toolbar/Pfeiltasten">
+      Daten:
+      <select bind:value={windowYears} disabled={simType !== "historical"}>
+        <option value={1}>1 Jahr</option>
+        <option value={3}>3 Jahre</option>
+        <option value={5}>5 Jahre</option>
+        <option value={10}>10 Jahre (max)</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="control-row">
+    <div class="tabs scope" role="tablist" aria-label="Auswahl-Scope">
+      <button class:active={scope === "portfolio"} onclick={() => setScope("portfolio")}>Gesamt</button>
+      <button class:active={scope === "batches"} onclick={() => setScope("batches")}>Batches</button>
+      <button class:active={scope === "stocks"} onclick={() => setScope("stocks")}>Einzeltitel</button>
+    </div>
+
+    <button class="run primary" onclick={run} disabled={running || selectionLooksEmpty()}>
+      ▶ Simulieren
+    </button>
+  </div>
+
+  {#if scope === "batches"}
+    <div class="choices">
+      {#each store.portfolio.batches as b (b.id)}
+        <label class="choice">
+          <input type="checkbox" bind:checked={selectedBatchIds[b.id]} />
+          <span class="dot" style:background={b.color}></span>
+          {b.name}
+          <span class="count">({b.holdings.length})</span>
+        </label>
+      {/each}
+      {#if store.portfolio.batches.length === 0}
+        <p class="empty">Keine Batches vorhanden.</p>
+      {/if}
+    </div>
+  {:else if scope === "stocks"}
+    <div class="choices">
+      {#each store.portfolio.batches as b (b.id)}
+        {#if b.holdings.length}
+          <div class="group-head">
+            <span class="dot" style:background={b.color}></span>
+            {b.name}
+          </div>
+          {#each b.holdings as h (h.stock_id)}
+            {@const s = store.getStock(h.stock_id)}
+            <label class="choice indent">
+              <input type="checkbox" bind:checked={selectedStockIds[h.stock_id]} />
+              {#if s}<span class="ticker">{s.ticker}</span><span>{s.name}</span>{:else}<span>{h.stock_id}</span>{/if}
+            </label>
+          {/each}
+        {/if}
+      {/each}
+      {#if selectionLooksEmpty()}
+        <p class="empty">Keine Einzeltitel im Portfolio.</p>
+      {/if}
+    </div>
+  {/if}
+
+  {#if localErr}
+    <div class="err">{localErr}</div>
+  {/if}
+
+  {#if result && simType === "historical"}
+    {#if result.values_eur.length === 0}
+      <p class="empty">Keine Daten in diesem Zeitfenster (Auswahl leer oder keine Historie).</p>
+    {:else}
+      <HistoricalChart dates={result.dates} values={result.values_eur} />
+      <div class="metrics">
+        <div class="metric">
+          <span class="m-label">Start</span>
+          <span class="m-value">{fmtEur(result.metrics.start_value)}</span>
+        </div>
+        <div class="metric">
+          <span class="m-label">Ende</span>
+          <span class="m-value">{fmtEur(result.metrics.end_value)}</span>
+        </div>
+        <div class="metric">
+          <span class="m-label">Total</span>
+          <span class="m-value {colorClass(result.metrics.total_return_pct)}">{pct(result.metrics.total_return_pct)}</span>
+        </div>
+        <div class="metric">
+          <span class="m-label">p.a.</span>
+          <span class="m-value {colorClass(result.metrics.annualized_return_pct)}">{pct(result.metrics.annualized_return_pct)}</span>
+        </div>
+        <div class="metric">
+          <span class="m-label">Vol p.a.</span>
+          <span class="m-value">{pct(result.metrics.volatility_pct)}</span>
+        </div>
+        <div class="metric">
+          <span class="m-label">Max DD</span>
+          <span class="m-value {colorClass(result.metrics.max_drawdown_pct)}">{pct(result.metrics.max_drawdown_pct)}</span>
+        </div>
+        <div class="metric">
+          <span class="m-label">Tage</span>
+          <span class="m-value">{result.metrics.days}</span>
+        </div>
+      </div>
+      {#if result.missing_tickers.length}
+        <p class="hint">Ohne Historie: {result.missing_tickers.join(", ")}</p>
+      {/if}
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .sim {
+    background: #161a21;
+    border: 1px solid #2a2e36;
+    border-radius: 8px;
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+    color: #a8b0bb;
+    font-weight: 500;
+  }
+  .muted {
+    color: #7a818a;
+    font-size: 0.8rem;
+  }
+  .control-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .tabs {
+    display: inline-flex;
+    background: #11141a;
+    padding: 0.2rem;
+    border-radius: 6px;
+    gap: 0.1rem;
+  }
+  .tabs button {
+    background: none;
+    border: none;
+    color: #a8b0bb;
+    padding: 0.3rem 0.7rem;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .tabs button:hover:not(:disabled) {
+    background: #1c2129;
+    color: #e6e6e6;
+  }
+  .tabs button.active {
+    background: #1d4ed8;
+    color: #fff;
+  }
+  .tabs button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .window {
+    color: #7a818a;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .window select {
+    background: #11141a;
+    color: #e6e6e6;
+    border: 1px solid #2a2e36;
+    border-radius: 4px;
+    padding: 0.25rem 0.4rem;
+    font-size: 0.85rem;
+  }
+  .run {
+    margin-left: auto;
+  }
+  .primary {
+    background: #1d4ed8;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .primary:hover:not(:disabled) {
+    background: #2563eb;
+  }
+  .primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.4rem 0.6rem;
+    background: #11141a;
+    border-radius: 5px;
+    max-height: 8rem;
+    overflow-y: auto;
+  }
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    color: #e6e6e6;
+    cursor: pointer;
+  }
+  .choice.indent {
+    padding-left: 1.2rem;
+  }
+  .ticker {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    color: #66d9a8;
+    margin-right: 0.4rem;
+  }
+  .group-head {
+    color: #a8b0bb;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.25rem;
+  }
+  .dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .count {
+    color: #7a818a;
+    font-size: 0.75rem;
+  }
+  .empty {
+    color: #6b7280;
+    margin: 0.5rem 0;
+    font-size: 0.85rem;
+    font-style: italic;
+  }
+  .err {
+    background: #3a1f23;
+    color: #ff8a8a;
+    border: 1px solid #5a2a30;
+    padding: 0.4rem 0.6rem;
+    border-radius: 5px;
+    font-size: 0.85rem;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    gap: 0.4rem;
+  }
+  .metric {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    background: #11141a;
+    padding: 0.4rem 0.55rem;
+    border-radius: 5px;
+  }
+  .m-label {
+    color: #7a818a;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .m-value {
+    color: #e6e6e6;
+    font-size: 0.95rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .m-value.up {
+    color: #66d9a8;
+  }
+  .m-value.down {
+    color: #ff8a8a;
+  }
+  .hint {
+    color: #7a818a;
+    font-size: 0.8rem;
+    margin: 0;
+  }
+</style>

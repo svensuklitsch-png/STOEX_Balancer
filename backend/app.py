@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.api import portfolio, prices, stocks
+from backend.api import portfolio, prices, sim, stocks
 
 app = FastAPI(title="stoex_balancer", version="0.1.0")
 
@@ -15,6 +15,7 @@ app.add_middleware(
 app.include_router(stocks.router)
 app.include_router(portfolio.router)
 app.include_router(prices.router)
+app.include_router(sim.router)
 
 
 @app.get("/api/health")

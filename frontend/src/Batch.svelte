@@ -1,0 +1,283 @@
+<script lang="ts">
+  import { dndzone, type DndEvent } from "svelte-dnd-action";
+  import { flip } from "svelte/animate";
+  import { store } from "./lib/stores.svelte";
+  import type { Batch, DndItem } from "./types";
+
+  interface Props {
+    batch: Batch;
+  }
+  let { batch }: Props = $props();
+
+  const DND_TYPE = "stocks";
+  const PALETTE = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#06b6d4", "#3b82f6", "#a855f7", "#ec4899", "#6b7280"];
+
+  let editingName = $state(false);
+  let nameDraft = $state(batch.name);
+  let paletteOpen = $state(false);
+
+  function items() {
+    return store.batchDndItems[batch.id] ?? [];
+  }
+
+  function onConsider(e: CustomEvent<DndEvent<DndItem>>) {
+    store.setBatchItems(batch.id, e.detail.items);
+  }
+  function onFinalize(e: CustomEvent<DndEvent<DndItem>>) {
+    store.setBatchItems(batch.id, e.detail.items);
+    store.commitDndToPortfolio();
+  }
+
+  function startRename() {
+    nameDraft = batch.name;
+    editingName = true;
+  }
+  function commitRename() {
+    const trimmed = nameDraft.trim();
+    if (trimmed && trimmed !== batch.name) store.updateBatch(batch.id, { name: trimmed });
+    editingName = false;
+  }
+  function cancelRename() {
+    editingName = false;
+  }
+
+  function pickColor(c: string) {
+    store.updateBatch(batch.id, { color: c });
+    paletteOpen = false;
+  }
+
+  function confirmDelete() {
+    if (confirm(`Batch "${batch.name}" löschen? Holdings gehen zurück in die Bibliothek.`)) {
+      store.deleteBatch(batch.id);
+    }
+  }
+
+  function onQuantityChange(stockId: string, ev: Event) {
+    const v = parseFloat((ev.target as HTMLInputElement).value);
+    if (!Number.isNaN(v) && v >= 0) store.setHoldingQuantity(batch.id, stockId, v);
+  }
+
+  function quantityFor(stockId: string): number {
+    const h = batch.holdings.find((h) => h.stock_id === stockId);
+    return h?.quantity ?? 0;
+  }
+</script>
+
+<section class="batch" style:--c={batch.color}>
+  <header>
+    <span class="dot" aria-hidden="true"></span>
+    {#if editingName}
+      <input
+        class="name-input"
+        bind:value={nameDraft}
+        onkeydown={(e) => (e.key === "Enter" ? commitRename() : e.key === "Escape" ? cancelRename() : null)}
+        onblur={commitRename}
+        autofocus
+      />
+    {:else}
+      <button class="name" onclick={startRename} title="Klick zum Umbenennen">{batch.name}</button>
+    {/if}
+    <span class="count">{items().length}</span>
+    <button class="icon" title="Farbe" onclick={() => (paletteOpen = !paletteOpen)}>🎨</button>
+    <button class="icon danger" title="Löschen" onclick={confirmDelete}>✕</button>
+  </header>
+
+  {#if paletteOpen}
+    <div class="palette">
+      {#each PALETTE as c}
+        <button class="swatch" style:background={c} aria-label={c} onclick={() => pickColor(c)}></button>
+      {/each}
+    </div>
+  {/if}
+
+  <div
+    class="zone"
+    use:dndzone={{ items: items(), type: DND_TYPE, flipDurationMs: 150, dropTargetStyle: {} }}
+    onconsider={onConsider}
+    onfinalize={onFinalize}
+  >
+    {#each items() as item (item.id)}
+      {@const s = store.getStock(item.stock_id)}
+      <div class="holding" animate:flip={{ duration: 150 }}>
+        {#if s}
+          <span class="ticker">{s.ticker}</span>
+          <span class="name-text">{s.name}</span>
+          <input
+            type="number"
+            class="qty"
+            min="0"
+            step="any"
+            value={quantityFor(item.stock_id)}
+            oninput={(e) => onQuantityChange(item.stock_id, e)}
+            aria-label="Stückzahl"
+          />
+          <span class="ccy">{s.currency}</span>
+        {:else}
+          <span class="ticker err">?</span>
+          <span class="name-text">unbekannt: {item.stock_id}</span>
+          <span></span>
+          <span></span>
+        {/if}
+      </div>
+    {/each}
+    {#if items().length === 0}
+      <p class="empty">Aktien hierher ziehen</p>
+    {/if}
+  </div>
+</section>
+
+<style>
+  .batch {
+    background: #161a21;
+    border: 1px solid #2a2e36;
+    border-left: 3px solid var(--c);
+    border-radius: 8px;
+    padding: 0.6rem 0.75rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--c);
+    flex-shrink: 0;
+  }
+  .name {
+    flex: 1;
+    text-align: left;
+    background: none;
+    border: none;
+    color: #e6e6e6;
+    font-weight: 500;
+    font-size: 0.95rem;
+    cursor: text;
+    padding: 0.2rem 0.3rem;
+    border-radius: 4px;
+  }
+  .name:hover {
+    background: #1c2129;
+  }
+  .name-input {
+    flex: 1;
+    background: #0f1115;
+    border: 1px solid #3b82f6;
+    color: #e6e6e6;
+    border-radius: 4px;
+    padding: 0.2rem 0.4rem;
+    font-size: 0.95rem;
+  }
+  .count {
+    color: #7a818a;
+    font-size: 0.8rem;
+    padding: 0 0.4rem;
+  }
+  .icon {
+    background: none;
+    border: 1px solid transparent;
+    color: #a8b0bb;
+    cursor: pointer;
+    padding: 0.15rem 0.4rem;
+    border-radius: 4px;
+    font-size: 0.85rem;
+  }
+  .icon:hover {
+    background: #1c2129;
+    border-color: #2a2e36;
+  }
+  .icon.danger:hover {
+    color: #ff6b6b;
+    border-color: #ff6b6b;
+  }
+  .palette {
+    display: flex;
+    gap: 0.3rem;
+    padding: 0.3rem;
+    background: #11141a;
+    border-radius: 5px;
+  }
+  .swatch {
+    width: 1.3rem;
+    height: 1.3rem;
+    border: 1px solid #2a2e36;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .swatch:hover {
+    transform: scale(1.1);
+  }
+  .zone {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-height: 3rem;
+    padding: 0.2rem;
+    border-radius: 5px;
+    background: #11141a;
+  }
+  .holding {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr 5rem 2.5rem;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.35rem 0.55rem;
+    background: #1b2029;
+    border: 1px solid #262c36;
+    border-radius: 4px;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+  }
+  .holding:active {
+    cursor: grabbing;
+  }
+  .ticker {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    color: #66d9a8;
+    font-size: 0.9rem;
+  }
+  .ticker.err {
+    color: #ff6b6b;
+  }
+  .name-text {
+    color: #e6e6e6;
+    font-size: 0.9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .qty {
+    background: #0f1115;
+    border: 1px solid #2a2e36;
+    color: #e6e6e6;
+    border-radius: 3px;
+    padding: 0.15rem 0.35rem;
+    font-size: 0.85rem;
+    width: 100%;
+    text-align: right;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  }
+  .qty:focus {
+    outline: none;
+    border-color: #3b82f6;
+  }
+  .ccy {
+    color: #7a818a;
+    font-size: 0.8rem;
+    text-align: right;
+  }
+  .empty {
+    color: #6b7280;
+    font-size: 0.8rem;
+    text-align: center;
+    padding: 0.5rem;
+    margin: 0;
+    font-style: italic;
+  }
+</style>

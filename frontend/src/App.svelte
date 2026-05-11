@@ -1,91 +1,128 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { StocksResponse, TreeNode } from "./types";
-  import TreeView from "./TreeView.svelte";
+  import { store } from "./lib/stores.svelte";
+  import Library from "./Library.svelte";
+  import Workspace from "./Workspace.svelte";
 
-  let tree = $state<TreeNode[]>([]);
-  let error = $state<string | null>(null);
-  let loading = $state(true);
+  let mobileLibOpen = $state(false);
 
-  onMount(async () => {
-    try {
-      const res = await fetch("/api/stocks");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: StocksResponse = await res.json();
-      tree = data.tree;
-    } catch (e) {
-      error = (e as Error).message;
-    } finally {
-      loading = false;
-    }
+  onMount(() => {
+    void store.load();
   });
 </script>
 
-<main>
-  <header>
+<div class="app">
+  <header class="topbar">
     <h1>stoex_balancer</h1>
-    <span class="phase">Phase 1 — Skeleton</span>
+    <span class="phase">Phase 2 — DnD & Batches</span>
+    <button class="mobile-toggle" onclick={() => (mobileLibOpen = !mobileLibOpen)}>
+      {mobileLibOpen ? "Workspace" : "Bibliothek"}
+    </button>
   </header>
 
-  <section class="panel">
-    <h2>Stamm-Liste</h2>
-    {#if loading}
-      <p class="muted">Lade…</p>
-    {:else if error}
-      <p class="error">Fehler: {error}</p>
-    {:else if tree.length === 0}
-      <p class="muted">Keine Stocks angelegt.</p>
-    {:else}
-      <TreeView nodes={tree} />
-    {/if}
-  </section>
-</main>
+  {#if store.error}
+    <div class="banner err">⚠ {store.error}</div>
+  {/if}
+
+  {#if store.loading}
+    <p class="loading">Lade…</p>
+  {:else}
+    <div class="layout" class:lib-open={mobileLibOpen}>
+      <div class="pane lib"><Library /></div>
+      <div class="pane work"><Workspace /></div>
+    </div>
+  {/if}
+</div>
 
 <style>
   :global(html, body) {
     margin: 0;
     padding: 0;
+    height: 100%;
     background: #0f1115;
     color: #e6e6e6;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
-  main {
-    max-width: 800px;
-    margin: 0 auto;
-    padding: 1.5rem;
+  :global(*) {
+    box-sizing: border-box;
   }
-  header {
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0.75rem;
+    gap: 0.75rem;
+  }
+  .topbar {
     display: flex;
     align-items: baseline;
     gap: 0.75rem;
     border-bottom: 1px solid #2a2e36;
-    padding-bottom: 0.75rem;
-    margin-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
   }
   h1 {
     margin: 0;
-    font-size: 1.4rem;
+    font-size: 1.2rem;
   }
   .phase {
     color: #7a818a;
+    font-size: 0.8rem;
+    flex: 1;
+  }
+  .mobile-toggle {
+    display: none;
+    background: #1c2129;
+    color: #e6e6e6;
+    border: 1px solid #2a2e36;
+    border-radius: 5px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .banner {
+    padding: 0.5rem 0.75rem;
+    border-radius: 5px;
     font-size: 0.85rem;
   }
-  .panel {
-    background: #161a21;
-    border: 1px solid #2a2e36;
-    border-radius: 8px;
+  .banner.err {
+    background: #3a1f23;
+    color: #ff8a8a;
+    border: 1px solid #5a2a30;
+  }
+  .loading {
+    color: #7a818a;
     padding: 1rem;
   }
-  h2 {
-    margin: 0 0 0.75rem;
-    font-size: 1rem;
-    color: #a8b0bb;
-    font-weight: 500;
+  .layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(220px, 320px) 1fr;
+    gap: 0.75rem;
+    min-height: 0;
   }
-  .muted {
-    color: #7a818a;
+  .pane {
+    background: #0f1115;
+    min-height: 0;
+    min-width: 0;
   }
-  .error {
-    color: #ff6b6b;
+
+  @media (max-width: 720px) {
+    .mobile-toggle {
+      display: inline-block;
+    }
+    .layout {
+      grid-template-columns: 1fr;
+    }
+    .pane.lib {
+      display: none;
+    }
+    .layout.lib-open .pane.lib {
+      display: block;
+    }
+    .layout.lib-open .pane.work {
+      display: none;
+    }
   }
 </style>

@@ -28,3 +28,30 @@ export type TreeNode = StockNode | GroupNode;
 export interface StocksResponse {
   tree: TreeNode[];
 }
+
+export interface Holding {
+  stock_id: string;
+  quantity: number;
+  avg_cost_eur?: number | null;
+}
+
+export interface Batch {
+  id: string;
+  name: string;
+  color: string;
+  holdings: Holding[];
+}
+
+export interface Portfolio {
+  name: string;
+  display_currency: string;
+  batches: Batch[];
+}
+
+/** DnD-Item: was während des Ziehens hin- und hergeschoben wird. */
+export interface DndItem {
+  /** Eindeutige ID für dnd-action — gleich stock_id, da Move-Semantik */
+  id: string;
+  stock_id: string;
+  quantity: number;
+}

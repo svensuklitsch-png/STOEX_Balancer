@@ -96,6 +96,24 @@
           "analyst_estimates": []
         }
       ]
+    },
+    {
+      "id": "stk_82e2c7f0",
+      "type": "stock",
+      "ticker": "6324.T",
+      "name": "Harmonic Drive Systems Inc.",
+      "currency": "JPY",
+      "asset_class": "stock",
+      "analyst_estimates": []
+    },
+    {
+      "id": "stk_dbe22222",
+      "type": "stock",
+      "ticker": "9962.T",
+      "name": "MISUMI Group Inc.",
+      "currency": "JPY",
+      "asset_class": "stock",
+      "analyst_estimates": []
     }
   ]
 }

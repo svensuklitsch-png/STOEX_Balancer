@@ -30,6 +30,12 @@
   let scResult = $state<ScenarioSimResponse | null>(null);
   let localErr = $state<string | null>(null);
 
+  // --- Combined-Tab: drei optionale Inputs ---
+  let cbUseShocks = $state(true);       // Initial-Schock aus Stress-Slidern
+  let cbUseScenarios = $state(false);   // Szenarien anwenden (nutzt scConfigs)
+  let cbUseAnalysts = $state(false);    // Analystenwerte einfließen lassen
+  let cbAnalystWeightPct = $state(50);  // 0..100
+
   /** Pro Szenario-ID: angehakt / Skala (%) / Start (Monate ab heute) / Dauer (Monate). */
   type ScConfig = { checked: boolean; scale_pct: number; start_months: number; duration_months: number };
   let scConfigs = $state<Record<string, ScConfig>>({});
@@ -121,7 +127,9 @@
           selection: currentSelection(),
           horizon_years: horizonYears,
           n_paths: nPaths,
-          shocks: activeShocks,
+          shocks: cbUseShocks ? activeShocks : {},
+          scenarios: cbUseScenarios ? selectedScenarios : [],
+          analyst_weight: cbUseAnalysts ? cbAnalystWeightPct / 100 : 0,
         });
         result = null;
         mcResult = null;
@@ -169,7 +177,7 @@
       <button class:active={simType === "historical"} onclick={() => (simType = "historical")}>Historisch</button>
       <button class:active={simType === "scenario"} onclick={() => (simType = "scenario")} title="Gespeicherte Schock-Szenarien anwenden">Szenario</button>
       <button class:active={simType === "montecarlo"} onclick={() => (simType = "montecarlo")} title="Forward-Sim mit GBM">Monte Carlo</button>
-      <button class:active={simType === "combined"} onclick={() => (simType = "combined")} title="MC mit Batch-Stress als Startwert-Schock">Kombiniert</button>
+      <button class:active={simType === "combined"} onclick={() => (simType = "combined")} title="MC + frei kombinierbare Inputs (Schock / Szenarien / Analystenwerte)">Kombiniert</button>
     </div>
 
     {#if simType === "historical"}
@@ -252,7 +260,7 @@
     </div>
   {/if}
 
-  {#if simType === "scenario"}
+  {#snippet scenarioPicker()}
     <div class="scenario-picker">
       {#if store.scenarios.length === 0}
         <p class="hint">Noch keine Szenarien angelegt. Speichere welche über den „Szenarien…"-Knopf im Workspace.</p>
@@ -303,6 +311,10 @@
         {/each}
       {/if}
     </div>
+  {/snippet}
+
+  {#if simType === "scenario"}
+    {@render scenarioPicker()}
   {/if}
 
   {#if scResult && simType === "scenario"}
@@ -327,19 +339,65 @@
   {/if}
 
   {#if simType === "combined"}
-    <div class="shocks-summary" class:empty={activeShockBatches.length === 0}>
-      {#if activeShockBatches.length === 0}
-        <span class="hint">Keine Schocks aktiv. Setze Stress-Slider an einem Batch (rechts), um initialen Schock anzuwenden.</span>
-      {:else}
-        <span class="label">Initiale Schocks auf Start (heute):</span>
-        {#each activeShockBatches as b (b.id)}
-          {@const pct = store.stressPct(b.id)}
-          <span class="chip" class:up={pct > 0} class:down={pct < 0}>
-            <span class="dot" style:background={b.color}></span>
-            {b.name}: {pct > 0 ? "+" : ""}{pct.toFixed(0)} %
-          </span>
-        {/each}
-      {/if}
+    <div class="combined-toggles">
+      <!-- 1. Initial-Schock -->
+      <div class="cb-section" class:on={cbUseShocks}>
+        <label class="cb-head">
+          <input type="checkbox" bind:checked={cbUseShocks} />
+          <span>Initial-Schock (Slider im Workspace)</span>
+        </label>
+        {#if cbUseShocks}
+          <div class="cb-body">
+            {#if activeShockBatches.length === 0}
+              <span class="hint">Keine Stress-Slider aktiv. Stelle im Workspace einen Batch ein, sonst hat das hier keinen Effekt.</span>
+            {:else}
+              {#each activeShockBatches as b (b.id)}
+                {@const pct = store.stressPct(b.id)}
+                <span class="chip" class:up={pct > 0} class:down={pct < 0}>
+                  <span class="dot" style:background={b.color}></span>
+                  {b.name}: {pct > 0 ? "+" : ""}{pct.toFixed(0)} %
+                </span>
+              {/each}
+            {/if}
+          </div>
+        {/if}
+      </div>
+
+      <!-- 2. Szenarien -->
+      <div class="cb-section" class:on={cbUseScenarios}>
+        <label class="cb-head">
+          <input type="checkbox" bind:checked={cbUseScenarios} />
+          <span>Szenarien anwenden ({selectedScenarios.length} gewählt)</span>
+        </label>
+        {#if cbUseScenarios}
+          <div class="cb-body">
+            {@render scenarioPicker()}
+          </div>
+        {/if}
+      </div>
+
+      <!-- 3. Analystenwerte -->
+      <div class="cb-section" class:on={cbUseAnalysts}>
+        <label class="cb-head">
+          <input type="checkbox" bind:checked={cbUseAnalysts} />
+          <span>Analystenwerte einfließen lassen</span>
+        </label>
+        {#if cbUseAnalysts}
+          <div class="cb-body analyst-body">
+            <label class="param">
+              <span>Gewicht μ_Analyst</span>
+              <input type="range" min="0" max="100" step="5" bind:value={cbAnalystWeightPct} />
+              <input type="number" min="0" max="100" step="5" bind:value={cbAnalystWeightPct} class="num" />
+              <span class="unit">%</span>
+            </label>
+            <p class="hint">
+              {cbAnalystWeightPct === 0 ? "Kein Analyst-Einfluss (= historischer Drift)." :
+               cbAnalystWeightPct === 100 ? "Reiner Analystwert pro Aktie statt historischem Drift." :
+               `Blend: ${100 - cbAnalystWeightPct}% historisch + ${cbAnalystWeightPct}% Analyst pro Aktie. Aktien ohne Analystenschätzung bleiben rein historisch.`}
+            </p>
+          </div>
+        {/if}
+      </div>
     </div>
   {/if}
 
@@ -360,8 +418,23 @@
         <div class="metric"><span class="m-label">Erwartet</span><span class="m-value">{fmtEur(cbResult.stats.expected_end)}</span></div>
         <div class="metric"><span class="m-label">Δ Median</span><span class="m-value {colorClass(cbResult.stats.median_end - cbResult.stats.start_value)}">{pct(((cbResult.stats.median_end / Math.max(1e-9, cbResult.stats.start_value)) - 1) * 100)}</span></div>
         <div class="metric"><span class="m-label">Pfade × Tage</span><span class="m-value">{cbResult.stats.n_paths.toLocaleString("de-DE")} × {cbResult.stats.horizon_days}</span></div>
-        <div class="metric"><span class="m-label">Schocks aktiv</span><span class="m-value">{Object.keys(cbResult.shocks).length}</span></div>
+        <div class="metric"><span class="m-label">Aktive Inputs</span><span class="m-value">
+          {[
+            Object.keys(cbResult.shocks).length > 0 ? "Schock" : null,
+            (cbResult.scenarios?.length ?? 0) > 0 ? `${cbResult.scenarios?.length} Szenario` : null,
+            (cbResult.analyst_weight ?? 0) > 0 ? `Analyst ${Math.round((cbResult.analyst_weight ?? 0) * 100)}%` : null,
+          ].filter(Boolean).join(" · ") || "keine"}
+        </span></div>
       </div>
+      {#if cbResult.analyst_growth_used && Object.keys(cbResult.analyst_growth_used).length > 0}
+        <p class="hint">
+          Analyst-μ angewendet auf:
+          {Object.entries(cbResult.analyst_growth_used).map(([sid, pct]) => {
+            const s = store.getStock(sid);
+            return `${s?.ticker ?? sid} (${(pct as number) >= 0 ? "+" : ""}${(pct as number).toFixed(1)}% p.a.)`;
+          }).join(", ")}
+        </p>
+      {/if}
       {#if cbResult.missing_tickers.length}
         <p class="hint">Ohne Historie: {cbResult.missing_tickers.join(", ")}</p>
       {/if}
@@ -713,6 +786,68 @@
     .sc-row .check, .sc-row .shock-chips {
       grid-column: 1 / -1;
     }
+  }
+
+  /* Combined-Toggle-Sektionen */
+  .combined-toggles {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .cb-section {
+    background: #11141a;
+    border: 1px solid #2a2e36;
+    border-radius: 6px;
+    padding: 0.5rem 0.65rem;
+    opacity: 0.65;
+  }
+  .cb-section.on {
+    opacity: 1;
+    border-color: #3b82f6;
+  }
+  .cb-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    color: #e6e6e6;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+  .cb-body {
+    margin-top: 0.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .analyst-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .analyst-body .param {
+    display: grid;
+    grid-template-columns: auto 1fr 4rem auto;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: 0.85rem;
+    color: #a8b0bb;
+  }
+  .analyst-body input[type="range"] {
+    accent-color: #3b82f6;
+  }
+  .analyst-body .num {
+    background: #0f1115;
+    border: 1px solid #2a2e36;
+    color: #e6e6e6;
+    border-radius: 3px;
+    padding: 0.2rem 0.35rem;
+    font-size: 0.85rem;
+    text-align: right;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  }
+  .analyst-body .unit {
+    color: #6b7280;
   }
 
   .shocks-summary {

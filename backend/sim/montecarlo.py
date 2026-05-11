@@ -13,6 +13,7 @@ auf ein Maximum, damit die Anwendung nicht den RAM sprengt.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import date
 from typing import Iterable, Optional
@@ -65,6 +66,8 @@ def compute(
     seed: Optional[int] = None,
     initial_shocks: Optional[dict[str, float]] = None,
     extra_drift_per_day: Optional[dict[str, list[float]]] = None,
+    analyst_growth: Optional[dict[str, float]] = None,
+    analyst_weight: float = 0.0,
 ) -> MonteCarloResult:
     """Forward-Monte-Carlo.
 
@@ -72,8 +75,13 @@ def compute(
         initial_shocks: optionaler dict[stock_id, pct]. V_0' = V_0 * (1 + pct/100).
         extra_drift_per_day: optionaler dict[stock_id, list[float] der Länge horizon_days].
             Wert ist die ZUSÄTZLICHE log-Rendite, die auf den μ-Drift addiert wird.
-            Dient für Szenarien, die sich über eine Zeitspanne entfalten
-            (z.B. -50 % linear über 6 Monate).
+            Dient für Szenarien, die sich über eine Zeitspanne entfalten.
+        analyst_growth: optionaler dict[stock_id, annual_growth_pct]. Wird blended mit
+            historischem μ pro Aktie:
+                μ_used = (1 - w) * μ_historisch + w * μ_analyst (täglich, log)
+            σ und Σ bleiben aus Historie (Vola/Korrelationen ändern sich kaum
+            durch reine Wachstumserwartungen).
+        analyst_weight: Blend-Gewicht 0..1.
     """
     holdings = list(holdings)
     if not holdings:
@@ -98,6 +106,20 @@ def compute(
                             f"= {cells:,} Zellen (max {MAX_CELLS:,}).")
 
     mu = log_returns.mean().to_numpy().astype(np.float32)         # (n,)
+
+    # Analyst-Blend: μ pro Aktie blenden, sofern Analystwert vorhanden und weight > 0
+    if analyst_growth and analyst_weight > 0:
+        w = max(0.0, min(1.0, analyst_weight))
+        stock_ids = list(df.columns)
+        for col_idx, sid in enumerate(stock_ids):
+            annual_pct = analyst_growth.get(sid)
+            if annual_pct is None:
+                continue
+            # Schutz vor unsinnigen Werten (≤ -100% p.a. = totale Auslöschung)
+            factor_annual = max(1e-6, 1.0 + annual_pct / 100.0)
+            analyst_mu_daily = math.log(factor_annual) / 252.0
+            mu[col_idx] = (1 - w) * float(mu[col_idx]) + w * np.float32(analyst_mu_daily)
+
     cov = np.cov(log_returns.to_numpy().T).astype(np.float32)
     if cov.ndim == 0:                                              # 1 Asset → cov ist Skalar
         cov = np.array([[float(cov)]], dtype=np.float32)

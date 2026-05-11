@@ -57,11 +57,6 @@ class MonteCarloRequest(BaseModel):
     seed: Optional[int] = None
 
 
-class CombinedRequest(MonteCarloRequest):
-    """Wie MC, plus initiale Schocks pro stock_id in Prozent (-100..+200)."""
-    shocks: Dict[str, float] = Field(default_factory=dict)
-
-
 class ScenarioConfigInput(BaseModel):
     """Pro Szenario: ob aktiv, Skala (0..2 = 0..200%), Dauer in Tagen, Start-Offset in Tagen."""
     id: str
@@ -72,6 +67,19 @@ class ScenarioConfigInput(BaseModel):
 
 class ScenarioSimRequest(MonteCarloRequest):
     scenarios: list[ScenarioConfigInput] = Field(default_factory=list)
+
+
+class CombinedRequest(MonteCarloRequest):
+    """Wie MC, plus drei optionale Inputs (jeder einzeln aktivierbar):
+
+    - shocks: Initiale Schocks pro stock_id (V_0-Multiplikator) - leer = kein Schock
+    - scenarios: Liste von Szenario-Configs (zeitvariable Drift) - leer = keine
+    - analyst_weight: 0..1 - blendet μ_historisch mit μ_aus-Analyst-Wachstum;
+                     0 = ignore Analyst, 1 = reiner Analystwert pro Aktie
+    """
+    shocks: Dict[str, float] = Field(default_factory=dict)
+    scenarios: list[ScenarioConfigInput] = Field(default_factory=list)
+    analyst_weight: float = Field(default=0.0, ge=0.0, le=1.0)
 
 
 def _serialize_mc(result, req) -> dict:
@@ -155,9 +163,42 @@ def sim_scenario(req: ScenarioSimRequest) -> dict:
 def sim_combined(req: CombinedRequest) -> dict:
     portfolio = storage.read_json("portfolio.json", default={"batches": []})
     stocks_doc = storage.read_json("stocks.json", default={"tree": []})
+    scenario_doc = storage.read_json("scenarios.json", default={"scenarios": []})
 
     holdings = resolve(req.selection.model_dump(), portfolio, stocks_doc)
     horizon_days = req.horizon_years * 252
+
+    # Szenarien → zeitvariable Drift pro stock_id
+    drift = None
+    if req.scenarios:
+        holdings_by_batch: dict[str, list[str]] = {
+            b["id"]: [h["stock_id"] for h in b.get("holdings", [])]
+            for b in portfolio.get("batches", [])
+        }
+        configs = [
+            scenario_sim.ScenarioConfig(
+                id=c.id, scale=c.scale, duration_days=c.duration_days, offset_days=c.offset_days
+            )
+            for c in req.scenarios
+        ]
+        drift = scenario_sim.build_drift_schedule(
+            holdings=holdings,
+            scenario_doc=scenario_doc,
+            configs=configs,
+            holdings_by_batch=holdings_by_batch,
+            horizon_days=horizon_days,
+        )
+
+    # Analyst-Wachstum pro Stock aus stocks.json (Mittelwert der growth_pct)
+    analyst_growth: dict[str, float] = {}
+    if req.analyst_weight > 0:
+        meta = _index_estimates(stocks_doc)
+        for h in holdings:
+            estimates = meta.get(h.stock_id, [])
+            if estimates:
+                avg = sum(e["growth_pct"] for e in estimates) / len(estimates)
+                analyst_growth[h.stock_id] = avg
+
     result = montecarlo.compute(
         holdings,
         horizon_days=horizon_days,
@@ -165,7 +206,27 @@ def sim_combined(req: CombinedRequest) -> dict:
         history_window_years=req.history_window_years,
         seed=req.seed,
         initial_shocks=req.shocks,
+        extra_drift_per_day=drift,
+        analyst_growth=analyst_growth,
+        analyst_weight=req.analyst_weight,
     )
     out = _serialize_mc(result, req)
     out["shocks"] = req.shocks
+    out["scenarios"] = [c.model_dump() for c in req.scenarios]
+    out["analyst_weight"] = req.analyst_weight
+    out["analyst_growth_used"] = analyst_growth
+    return out
+
+
+def _index_estimates(stocks_doc: dict) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+
+    def walk(nodes):
+        for n in nodes:
+            if n.get("type") == "stock":
+                out[n["id"]] = n.get("analyst_estimates", [])
+            elif n.get("type") == "group":
+                walk(n.get("children", []))
+
+    walk(stocks_doc.get("tree", []))
     return out

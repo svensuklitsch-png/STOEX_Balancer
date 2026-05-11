@@ -173,11 +173,16 @@ export interface MonteCarloResponse {
 }
 
 export interface CombinedRequest extends MonteCarloRequest {
-  shocks: Record<string, number>; // stock_id -> %
+  shocks: Record<string, number>;                 // leer = kein Initial-Schock
+  scenarios?: ScenarioConfigInput[];              // leer/fehlt = keine Szenarien
+  analyst_weight?: number;                        // 0..1, 0 = ignore
 }
 
 export interface CombinedResponse extends MonteCarloResponse {
   shocks: Record<string, number>;
+  scenarios?: ScenarioConfigInput[];
+  analyst_weight?: number;
+  analyst_growth_used?: Record<string, number>;
 }
 
 export interface ScenarioConfigInput {

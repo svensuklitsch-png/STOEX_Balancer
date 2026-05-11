@@ -13,8 +13,13 @@ import type {
   CombinedResponse,
   MonteCarloRequest,
   MonteCarloResponse,
+  ScenarioSimRequest,
+  ScenarioSimResponse,
   Portfolio,
   PricesResponse,
+  Scenario,
+  ScenarioIn,
+  ScenarioPatch,
   StocksResponse,
 } from "../types";
 
@@ -69,6 +74,12 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).then((r) => jsonOrThrow<CombinedResponse>(r)),
+  simScenario: (body: ScenarioSimRequest) =>
+    fetch("/api/sim/scenario", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => jsonOrThrow<ScenarioSimResponse>(r)),
 
   // Stock-Verwaltung
   probeTicker: (ticker: string) =>
@@ -97,6 +108,25 @@ export const api = {
     }).then((r) => jsonOrThrow<GroupNode>(r)),
   deleteGroup: async (id: string) => {
     const res = await fetch(`/api/stocks/groups/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  },
+
+  // Szenarien
+  getScenarios: () => fetch("/api/scenarios").then((r) => jsonOrThrow<{ scenarios: Scenario[] }>(r)),
+  addScenario: (body: ScenarioIn) =>
+    fetch("/api/scenarios", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => jsonOrThrow<Scenario>(r)),
+  patchScenario: (id: string, body: ScenarioPatch) =>
+    fetch(`/api/scenarios/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => jsonOrThrow<Scenario>(r)),
+  deleteScenario: async (id: string) => {
+    const res = await fetch(`/api/scenarios/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
   },
 };

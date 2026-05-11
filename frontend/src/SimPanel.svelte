@@ -4,7 +4,15 @@
   import { fmtEur } from "./lib/format";
   import HistoricalChart from "./HistoricalChart.svelte";
   import ForecastChart from "./ForecastChart.svelte";
-  import type { CombinedResponse, HistoricalResponse, MonteCarloResponse, SimScope, Selection } from "./types";
+  import type {
+    CombinedResponse,
+    HistoricalResponse,
+    MonteCarloResponse,
+    ScenarioSimResponse,
+    ScenarioConfigInput,
+    SimScope,
+    Selection,
+  } from "./types";
 
   type SimType = "historical" | "scenario" | "montecarlo" | "combined";
 
@@ -19,7 +27,31 @@
   let result = $state<HistoricalResponse | null>(null);
   let mcResult = $state<MonteCarloResponse | null>(null);
   let cbResult = $state<CombinedResponse | null>(null);
+  let scResult = $state<ScenarioSimResponse | null>(null);
   let localErr = $state<string | null>(null);
+
+  /** Pro Szenario-ID: angehakt / Skala (%) / Dauer (Monate). */
+  type ScConfig = { checked: boolean; scale_pct: number; duration_months: number };
+  let scConfigs = $state<Record<string, ScConfig>>({});
+
+  function configFor(id: string): ScConfig {
+    return scConfigs[id] ?? { checked: false, scale_pct: 100, duration_months: 3 };
+  }
+  function setConfig(id: string, patch: Partial<ScConfig>) {
+    scConfigs = { ...scConfigs, [id]: { ...configFor(id), ...patch } };
+  }
+  const selectedScenarios = $derived<ScenarioConfigInput[]>(
+    store.scenarios
+      .filter((s) => configFor(s.id).checked)
+      .map((s) => {
+        const c = configFor(s.id);
+        return {
+          id: s.id,
+          scale: c.scale_pct / 100,
+          duration_days: Math.max(0, Math.round(c.duration_months * 21)), // ~21 Handelstage/Monat
+        };
+      }),
+  );
 
   /** Übersetzt die Batch-Stress-Slider in stock_id-Schocks. */
   function shocksFromStress(): Record<string, number> {
@@ -90,7 +122,19 @@
         });
         result = null;
         mcResult = null;
+        scResult = null;
         if (cbResult.error) localErr = cbResult.error;
+      } else if (simType === "scenario") {
+        scResult = await api.simScenario({
+          selection: currentSelection(),
+          horizon_years: horizonYears,
+          n_paths: nPaths,
+          scenarios: selectedScenarios,
+        });
+        result = null;
+        mcResult = null;
+        cbResult = null;
+        if (scResult.error) localErr = scResult.error;
       }
     } catch (e) {
       localErr = (e as Error).message;
@@ -120,7 +164,7 @@
   <div class="control-row">
     <div class="tabs" role="tablist" aria-label="Sim-Typ">
       <button class:active={simType === "historical"} onclick={() => (simType = "historical")}>Historisch</button>
-      <button class:active={simType === "scenario"} onclick={() => (simType = "scenario")} disabled title="Phase 6b">Szenario</button>
+      <button class:active={simType === "scenario"} onclick={() => (simType = "scenario")} title="Gespeicherte Schock-Szenarien anwenden">Szenario</button>
       <button class:active={simType === "montecarlo"} onclick={() => (simType = "montecarlo")} title="Forward-Sim mit GBM">Monte Carlo</button>
       <button class:active={simType === "combined"} onclick={() => (simType = "combined")} title="MC mit Batch-Stress als Startwert-Schock">Kombiniert</button>
     </div>
@@ -135,7 +179,7 @@
           <option value={10}>10 Jahre (max)</option>
         </select>
       </label>
-    {:else if simType === "montecarlo" || simType === "combined"}
+    {:else if simType === "montecarlo" || simType === "combined" || simType === "scenario"}
       <label class="window">
         Horizont:
         <select bind:value={horizonYears}>
@@ -203,6 +247,72 @@
         <p class="empty">Keine Einzeltitel im Portfolio.</p>
       {/if}
     </div>
+  {/if}
+
+  {#if simType === "scenario"}
+    <div class="scenario-picker">
+      {#if store.scenarios.length === 0}
+        <p class="hint">Noch keine Szenarien angelegt. Speichere welche über den „Szenarien…"-Knopf im Workspace.</p>
+      {:else}
+        <div class="picker-head">Anwenden:</div>
+        {#each store.scenarios as sc (sc.id)}
+          {@const cfg = configFor(sc.id)}
+          <div class="sc-row" class:active={cfg.checked}>
+            <label class="check">
+              <input type="checkbox" checked={cfg.checked}
+                     onchange={(e) => setConfig(sc.id, { checked: (e.target as HTMLInputElement).checked })} />
+              <span class="dot" style:background={sc.color}></span>
+              <span class="name">{sc.name}</span>
+            </label>
+            <div class="shock-chips">
+              {#each Object.entries(sc.shocks) as [bid, pct]}
+                {@const bn = store.portfolio.batches.find((b) => b.id === bid)?.name ?? bid}
+                <span class="chip" class:up={pct > 0} class:down={pct < 0}>
+                  {bn}: {pct > 0 ? "+" : ""}{pct.toFixed(0)}%
+                </span>
+              {/each}
+            </div>
+            <label class="param" title="Skala in % — 100 = wie gespeichert, 50 = halbe Wirkung">
+              <span>Skala</span>
+              <input type="number" min="0" max="200" step="5"
+                     value={cfg.scale_pct}
+                     oninput={(e) => setConfig(sc.id, { scale_pct: parseFloat((e.target as HTMLInputElement).value) || 0 })}
+                     disabled={!cfg.checked} />
+              <span class="unit">%</span>
+            </label>
+            <label class="param" title="Über welchen Zeitraum sich der Schock entfaltet (in Monaten). 0 = quasi sofort.">
+              <span>Dauer</span>
+              <input type="number" min="0" max="60" step="1"
+                     value={cfg.duration_months}
+                     oninput={(e) => setConfig(sc.id, { duration_months: parseFloat((e.target as HTMLInputElement).value) || 0 })}
+                     disabled={!cfg.checked} />
+              <span class="unit">M</span>
+            </label>
+          </div>
+        {/each}
+      {/if}
+    </div>
+  {/if}
+
+  {#if scResult && simType === "scenario"}
+    {#if scResult.dates.length === 0}
+      <p class="empty">Keine Daten ({scResult.error ?? "—"}).</p>
+    {:else}
+      <ForecastChart dates={scResult.dates} bands={scResult.bands} sample_paths={scResult.sample_paths} />
+      <div class="metrics">
+        <div class="metric"><span class="m-label">Start (heute)</span><span class="m-value">{fmtEur(scResult.stats.start_value)}</span></div>
+        <div class="metric"><span class="m-label">P5 Ende</span><span class="m-value down">{fmtEur(scResult.stats.p5_end)}</span></div>
+        <div class="metric"><span class="m-label">Median Ende</span><span class="m-value">{fmtEur(scResult.stats.median_end)}</span></div>
+        <div class="metric"><span class="m-label">P95 Ende</span><span class="m-value up">{fmtEur(scResult.stats.p95_end)}</span></div>
+        <div class="metric"><span class="m-label">Δ Median</span><span class="m-value {colorClass(scResult.stats.median_end - scResult.stats.start_value)}">{pct(((scResult.stats.median_end / Math.max(1e-9, scResult.stats.start_value)) - 1) * 100)}</span></div>
+        <div class="metric"><span class="m-label">Szenarien</span><span class="m-value">{scResult.scenarios.length}</span></div>
+        <div class="metric"><span class="m-label">Pfade × Tage</span><span class="m-value">{scResult.stats.n_paths.toLocaleString("de-DE")} × {scResult.stats.horizon_days}</span></div>
+        <div class="metric"><span class="m-label">Historie</span><span class="m-value">{scResult.stats.n_history_days} d</span></div>
+      </div>
+      {#if scResult.missing_tickers.length}
+        <p class="hint">Ohne Historie: {scResult.missing_tickers.join(", ")}</p>
+      {/if}
+    {/if}
   {/if}
 
   {#if simType === "combined"}
@@ -500,6 +610,100 @@
     font-size: 0.8rem;
     margin: 0;
   }
+  .scenario-picker {
+    background: #11141a;
+    border-radius: 5px;
+    padding: 0.5rem 0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .picker-head {
+    color: #a8b0bb;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .sc-row {
+    display: grid;
+    grid-template-columns: minmax(11rem, 1.5fr) minmax(9rem, 2fr) auto auto;
+    gap: 0.55rem;
+    align-items: center;
+    padding: 0.4rem 0.5rem;
+    background: #161a21;
+    border: 1px solid #2a2e36;
+    border-radius: 5px;
+    opacity: 0.6;
+  }
+  .sc-row.active {
+    opacity: 1;
+    border-color: #3b82f6;
+  }
+  .sc-row .check {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: #e6e6e6;
+    font-size: 0.88rem;
+    cursor: pointer;
+  }
+  .sc-row .check .dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+  }
+  .sc-row .shock-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .sc-row .chip {
+    display: inline-flex;
+    padding: 0.05rem 0.4rem;
+    background: #11141a;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .sc-row .chip.up { color: #66d9a8; }
+  .sc-row .chip.down { color: #ff8a8a; }
+  .sc-row .param {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.75rem;
+    color: #7a818a;
+  }
+  .sc-row .param input {
+    width: 3.5rem;
+    background: #0f1115;
+    border: 1px solid #2a2e36;
+    color: #e6e6e6;
+    border-radius: 3px;
+    padding: 0.15rem 0.3rem;
+    font-size: 0.85rem;
+    text-align: right;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  }
+  .sc-row .param input:focus {
+    outline: none;
+    border-color: #3b82f6;
+  }
+  .sc-row .param input:disabled {
+    opacity: 0.4;
+  }
+  .sc-row .param .unit {
+    color: #6b7280;
+  }
+  @media (max-width: 720px) {
+    .sc-row {
+      grid-template-columns: 1fr 1fr;
+    }
+    .sc-row .check, .sc-row .shock-chips {
+      grid-column: 1 / -1;
+    }
+  }
+
   .shocks-summary {
     display: flex;
     flex-wrap: wrap;

@@ -64,14 +64,16 @@ def compute(
     n_sample_paths: int = 8,
     seed: Optional[int] = None,
     initial_shocks: Optional[dict[str, float]] = None,
+    extra_drift_per_day: Optional[dict[str, list[float]]] = None,
 ) -> MonteCarloResult:
     """Forward-Monte-Carlo.
 
     Args:
-        initial_shocks: optionaler dict[stock_id, pct]. Wird vor dem Start auf
-            V_0 pro Holding angewendet (V_0' = V_0 * (1 + pct/100)). μ/σ/Σ aus
-            Historie bleiben unverändert — wir simulieren also die Erholung
-            (oder Weiterentwicklung) nach dem Schock.
+        initial_shocks: optionaler dict[stock_id, pct]. V_0' = V_0 * (1 + pct/100).
+        extra_drift_per_day: optionaler dict[stock_id, list[float] der Länge horizon_days].
+            Wert ist die ZUSÄTZLICHE log-Rendite, die auf den μ-Drift addiert wird.
+            Dient für Szenarien, die sich über eine Zeitspanne entfalten
+            (z.B. -50 % linear über 6 Monate).
     """
     holdings = list(holdings)
     if not holdings:
@@ -120,6 +122,19 @@ def compute(
     Z = rng.standard_normal((n_paths, horizon_days, n_assets)).astype(np.float32)
     # korrelierte Inkremente: Z @ L.T (jeder Sample-Vektor Z@L.T ~ N(0, Σ))
     dlog = mu[None, None, :] + Z @ L.T                            # (paths, days, n)
+
+    if extra_drift_per_day:
+        # Bauen einer (horizon_days, n_assets)-Matrix aus dem dict
+        stock_ids = list(df.columns)
+        extra = np.zeros((horizon_days, n_assets), dtype=np.float32)
+        for col_idx, sid in enumerate(stock_ids):
+            schedule = extra_drift_per_day.get(sid)
+            if not schedule:
+                continue
+            # Padding oder Truncation auf horizon_days
+            arr = np.asarray(schedule[:horizon_days], dtype=np.float32)
+            extra[: len(arr), col_idx] = arr
+        dlog = dlog + extra[None, :, :]
     log_V = log_V0[None, None, :] + dlog.cumsum(axis=1)
     V = np.exp(log_V)                                              # (paths, days, n)
 

@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from backend.core import storage
-from backend.sim import historical, montecarlo
+from backend.sim import historical, montecarlo, scenario as scenario_sim
 from backend.sim.selection import resolve
 
 router = APIRouter(prefix="/api/sim", tags=["sim"])
@@ -62,6 +62,17 @@ class CombinedRequest(MonteCarloRequest):
     shocks: Dict[str, float] = Field(default_factory=dict)
 
 
+class ScenarioConfigInput(BaseModel):
+    """Pro Szenario: ob aktiv, Skala (0..2 = 0..200%), Dauer in Tagen."""
+    id: str
+    scale: float = Field(default=1.0, ge=0.0, le=2.0)
+    duration_days: int = Field(default=90, ge=0, le=20 * 252)
+
+
+class ScenarioSimRequest(MonteCarloRequest):
+    scenarios: list[ScenarioConfigInput] = Field(default_factory=list)
+
+
 def _serialize_mc(result, req) -> dict:
     return {
         "dates": result.dates,
@@ -103,6 +114,38 @@ def sim_montecarlo(req: MonteCarloRequest) -> dict:
         seed=req.seed,
     )
     return _serialize_mc(result, req)
+
+
+@router.post("/scenario")
+def sim_scenario(req: ScenarioSimRequest) -> dict:
+    portfolio = storage.read_json("portfolio.json", default={"batches": []})
+    stocks_doc = storage.read_json("stocks.json", default={"tree": []})
+    scenario_doc = storage.read_json("scenarios.json", default={"scenarios": []})
+
+    holdings = resolve(req.selection.model_dump(), portfolio, stocks_doc)
+    horizon_days = req.horizon_years * 252
+
+    holdings_by_batch: dict[str, list[str]] = {
+        b["id"]: [h["stock_id"] for h in b.get("holdings", [])]
+        for b in portfolio.get("batches", [])
+    }
+    configs = [
+        scenario_sim.ScenarioConfig(id=c.id, scale=c.scale, duration_days=c.duration_days)
+        for c in req.scenarios
+    ]
+    result = scenario_sim.compute(
+        holdings=holdings,
+        horizon_days=horizon_days,
+        n_paths=req.n_paths,
+        scenario_doc=scenario_doc,
+        configs=configs,
+        holdings_by_batch=holdings_by_batch,
+        history_window_years=req.history_window_years,
+        seed=req.seed,
+    )
+    out = _serialize_mc(result, req)
+    out["scenarios"] = [c.model_dump() for c in req.scenarios]
+    return out
 
 
 @router.post("/combined")

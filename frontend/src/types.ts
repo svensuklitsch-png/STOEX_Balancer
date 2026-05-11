@@ -179,3 +179,37 @@ export interface CombinedRequest extends MonteCarloRequest {
 export interface CombinedResponse extends MonteCarloResponse {
   shocks: Record<string, number>;
 }
+
+export interface ScenarioConfigInput {
+  id: string;
+  scale: number;          // 0..2 (= 0..200 %)
+  duration_days: number;  // 0..5040
+}
+
+export interface ScenarioSimRequest extends MonteCarloRequest {
+  scenarios: ScenarioConfigInput[];
+}
+
+export interface ScenarioSimResponse extends MonteCarloResponse {
+  scenarios: ScenarioConfigInput[];
+}
+
+export interface Scenario {
+  id: string;
+  name: string;
+  color: string;
+  shocks: Record<string, number>; // batch_id -> pct
+  created_at: string;
+}
+
+export interface ScenarioIn {
+  name: string;
+  color?: string;
+  shocks: Record<string, number>;
+}
+
+export interface ScenarioPatch {
+  name?: string;
+  color?: string;
+  shocks?: Record<string, number>;
+}

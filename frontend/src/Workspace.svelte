@@ -17,6 +17,13 @@
     <h2>{store.portfolio.name}</h2>
     <div class="actions">
       {#if store.saving}<span class="muted">speichern…</span>{/if}
+      <button
+        class="secondary"
+        onclick={() => store.openScenariosModal()}
+        title="Schock-Szenarien speichern und anwenden"
+      >
+        Szenarien…{#if store.scenarios.length > 0} <span class="count">({store.scenarios.length})</span>{/if}
+      </button>
       <button class="primary" onclick={addBatch}>+ Batch</button>
     </div>
   </header>
@@ -72,6 +79,23 @@
   }
   .primary:hover {
     background: #2563eb;
+  }
+  .secondary {
+    background: #1c2129;
+    color: #e6e6e6;
+    border: 1px solid #2a2e36;
+    border-radius: 5px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .secondary:hover {
+    background: #232a35;
+    border-color: #3b82f6;
+  }
+  .secondary .count {
+    color: #66d9a8;
+    font-weight: 500;
   }
   .batches {
     display: flex;

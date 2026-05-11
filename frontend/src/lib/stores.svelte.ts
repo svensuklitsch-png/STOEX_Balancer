@@ -11,6 +11,8 @@ import type {
   Portfolio,
   PricesResponse,
   Quote,
+  Scenario,
+  ScenarioIn,
   StockIn,
   StockNode,
   StockPatch,
@@ -38,6 +40,8 @@ function createStore() {
   let refreshingPrices = $state(false);
   let modalStockId = $state<string | null>(null);
   let addStockModalOpen = $state(false);
+  let scenariosModalOpen = $state(false);
+  let scenarios = $state<Scenario[]>([]);
   /** Stress-Schock pro Batch in Prozent. 0 = unverändert. Nur in-memory (Phase 6 speichert Szenarien). */
   let stressByBatch = $state<Record<string, number>>({});
 
@@ -47,10 +51,16 @@ function createStore() {
     loading = true;
     error = null;
     try {
-      const [s, p, pr] = await Promise.all([api.getStocks(), api.getPortfolio(), api.getPrices()]);
+      const [s, p, pr, sc] = await Promise.all([
+        api.getStocks(),
+        api.getPortfolio(),
+        api.getPrices(),
+        api.getScenarios(),
+      ]);
       tree = s.tree;
       portfolio = p;
       applyPrices(pr);
+      scenarios = sc.scenarios;
       rebuildDndFromPortfolio();
     } catch (e) {
       error = (e as Error).message;
@@ -110,6 +120,15 @@ function createStore() {
   }
   function resetAllStress() {
     stressByBatch = {};
+  }
+  /** Setzt komplett neuen Stress-Stand (für Szenario-Anwenden). 0/fehlend = kein Schock. */
+  function setAllStress(map: Record<string, number>) {
+    const next: Record<string, number> = {};
+    for (const [k, v] of Object.entries(map)) {
+      const clamped = Math.max(-100, Math.min(200, v));
+      if (clamped !== 0) next[k] = clamped;
+    }
+    stressByBatch = next;
   }
   function anyStressActive(): boolean {
     return Object.keys(stressByBatch).length > 0;
@@ -299,6 +318,50 @@ function createStore() {
     }
   }
 
+  // ---- Szenarien ---------------------------------------------------------
+
+  async function reloadScenarios(): Promise<void> {
+    const sc = await api.getScenarios();
+    scenarios = sc.scenarios;
+  }
+
+  async function saveScenario(body: ScenarioIn): Promise<Scenario | null> {
+    try {
+      const sc = await api.addScenario(body);
+      scenarios = [...scenarios, sc];
+      return sc;
+    } catch (e) {
+      error = (e as Error).message;
+      return null;
+    }
+  }
+
+  async function deleteScenario(id: string): Promise<void> {
+    try {
+      await api.deleteScenario(id);
+      scenarios = scenarios.filter((s) => s.id !== id);
+    } catch (e) {
+      error = (e as Error).message;
+      throw e;
+    }
+  }
+
+  /** Wendet ein Szenario an: setzt die Stress-Slider auf die gespeicherten Werte.
+   *  Schocks für nicht-existierende Batches werden ignoriert (gibt Warnungen zurück). */
+  function applyScenario(id: string): { missingBatches: string[] } {
+    const sc = scenarios.find((s) => s.id === id);
+    if (!sc) return { missingBatches: [] };
+    const existingIds = new Set(portfolio.batches.map((b) => b.id));
+    const valid: Record<string, number> = {};
+    const missing: string[] = [];
+    for (const [batchId, pct] of Object.entries(sc.shocks)) {
+      if (existingIds.has(batchId)) valid[batchId] = pct;
+      else missing.push(batchId);
+    }
+    setAllStress(valid);
+    return { missingBatches: missing };
+  }
+
   async function addGroup(body: GroupIn): Promise<GroupNode | null> {
     try {
       const g = await api.addGroup(body);
@@ -362,8 +425,12 @@ function createStore() {
     portfolioValueEur,
     stressPct,
     setStress,
+    setAllStress,
     resetAllStress,
     anyStressActive,
+    get stressByBatch() {
+      return stressByBatch;
+    },
     stressedHoldingValueEur,
     stressedBatchValueEur,
     stressedPortfolioValueEur,
@@ -403,6 +470,22 @@ function createStore() {
     patchStock,
     deleteStockFromLibrary,
     addGroup,
+    get scenarios() {
+      return scenarios;
+    },
+    get scenariosModalOpen() {
+      return scenariosModalOpen;
+    },
+    openScenariosModal() {
+      scenariosModalOpen = true;
+    },
+    closeScenariosModal() {
+      scenariosModalOpen = false;
+    },
+    saveScenario,
+    deleteScenario,
+    applyScenario,
+    reloadScenarios,
   };
 }
 

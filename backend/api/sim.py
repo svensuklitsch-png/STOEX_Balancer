@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Dict, Literal, Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -57,21 +57,12 @@ class MonteCarloRequest(BaseModel):
     seed: Optional[int] = None
 
 
-@router.post("/montecarlo")
-def sim_montecarlo(req: MonteCarloRequest) -> dict:
-    portfolio = storage.read_json("portfolio.json", default={"batches": []})
-    stocks_doc = storage.read_json("stocks.json", default={"tree": []})
+class CombinedRequest(MonteCarloRequest):
+    """Wie MC, plus initiale Schocks pro stock_id in Prozent (-100..+200)."""
+    shocks: Dict[str, float] = Field(default_factory=dict)
 
-    holdings = resolve(req.selection.model_dump(), portfolio, stocks_doc)
-    horizon_days = req.horizon_years * 252
-    result = montecarlo.compute(
-        holdings,
-        horizon_days=horizon_days,
-        n_paths=req.n_paths,
-        history_window_years=req.history_window_years,
-        seed=req.seed,
-    )
 
+def _serialize_mc(result, req) -> dict:
     return {
         "dates": result.dates,
         "percentiles": result.percentiles,
@@ -95,3 +86,40 @@ def sim_montecarlo(req: MonteCarloRequest) -> dict:
         "horizon_years": req.horizon_years,
         "error": result.error,
     }
+
+
+@router.post("/montecarlo")
+def sim_montecarlo(req: MonteCarloRequest) -> dict:
+    portfolio = storage.read_json("portfolio.json", default={"batches": []})
+    stocks_doc = storage.read_json("stocks.json", default={"tree": []})
+
+    holdings = resolve(req.selection.model_dump(), portfolio, stocks_doc)
+    horizon_days = req.horizon_years * 252
+    result = montecarlo.compute(
+        holdings,
+        horizon_days=horizon_days,
+        n_paths=req.n_paths,
+        history_window_years=req.history_window_years,
+        seed=req.seed,
+    )
+    return _serialize_mc(result, req)
+
+
+@router.post("/combined")
+def sim_combined(req: CombinedRequest) -> dict:
+    portfolio = storage.read_json("portfolio.json", default={"batches": []})
+    stocks_doc = storage.read_json("stocks.json", default={"tree": []})
+
+    holdings = resolve(req.selection.model_dump(), portfolio, stocks_doc)
+    horizon_days = req.horizon_years * 252
+    result = montecarlo.compute(
+        holdings,
+        horizon_days=horizon_days,
+        n_paths=req.n_paths,
+        history_window_years=req.history_window_years,
+        seed=req.seed,
+        initial_shocks=req.shocks,
+    )
+    out = _serialize_mc(result, req)
+    out["shocks"] = req.shocks
+    return out

@@ -140,3 +140,11 @@ export interface MonteCarloResponse {
   horizon_years: number;
   error: string | null;
 }
+
+export interface CombinedRequest extends MonteCarloRequest {
+  shocks: Record<string, number>; // stock_id -> %
+}
+
+export interface CombinedResponse extends MonteCarloResponse {
+  shocks: Record<string, number>;
+}

@@ -4,7 +4,7 @@
   import { fmtEur } from "./lib/format";
   import HistoricalChart from "./HistoricalChart.svelte";
   import ForecastChart from "./ForecastChart.svelte";
-  import type { HistoricalResponse, MonteCarloResponse, SimScope, Selection } from "./types";
+  import type { CombinedResponse, HistoricalResponse, MonteCarloResponse, SimScope, Selection } from "./types";
 
   type SimType = "historical" | "scenario" | "montecarlo" | "combined";
 
@@ -18,7 +18,24 @@
   let running = $state(false);
   let result = $state<HistoricalResponse | null>(null);
   let mcResult = $state<MonteCarloResponse | null>(null);
+  let cbResult = $state<CombinedResponse | null>(null);
   let localErr = $state<string | null>(null);
+
+  /** Übersetzt die Batch-Stress-Slider in stock_id-Schocks. */
+  function shocksFromStress(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const b of store.portfolio.batches) {
+      const pct = store.stressPct(b.id);
+      if (pct === 0) continue;
+      for (const h of b.holdings) out[h.stock_id] = pct;
+    }
+    return out;
+  }
+
+  const activeShocks = $derived(shocksFromStress());
+  const activeShockBatches = $derived(
+    store.portfolio.batches.filter((b) => store.stressPct(b.id) !== 0),
+  );
 
   function currentSelection(): Selection {
     if (scope === "batches") {
@@ -62,7 +79,18 @@
           n_paths: nPaths,
         });
         result = null;
+        cbResult = null;
         if (mcResult.error) localErr = mcResult.error;
+      } else if (simType === "combined") {
+        cbResult = await api.simCombined({
+          selection: currentSelection(),
+          horizon_years: horizonYears,
+          n_paths: nPaths,
+          shocks: activeShocks,
+        });
+        result = null;
+        mcResult = null;
+        if (cbResult.error) localErr = cbResult.error;
       }
     } catch (e) {
       localErr = (e as Error).message;
@@ -94,7 +122,7 @@
       <button class:active={simType === "historical"} onclick={() => (simType = "historical")}>Historisch</button>
       <button class:active={simType === "scenario"} onclick={() => (simType = "scenario")} disabled title="Phase 6b">Szenario</button>
       <button class:active={simType === "montecarlo"} onclick={() => (simType = "montecarlo")} title="Forward-Sim mit GBM">Monte Carlo</button>
-      <button class:active={simType === "combined"} onclick={() => (simType = "combined")} disabled title="Phase 6d">Kombiniert</button>
+      <button class:active={simType === "combined"} onclick={() => (simType = "combined")} title="MC mit Batch-Stress als Startwert-Schock">Kombiniert</button>
     </div>
 
     {#if simType === "historical"}
@@ -107,7 +135,7 @@
           <option value={10}>10 Jahre (max)</option>
         </select>
       </label>
-    {:else if simType === "montecarlo"}
+    {:else if simType === "montecarlo" || simType === "combined"}
       <label class="window">
         Horizont:
         <select bind:value={horizonYears}>
@@ -177,8 +205,46 @@
     </div>
   {/if}
 
+  {#if simType === "combined"}
+    <div class="shocks-summary" class:empty={activeShockBatches.length === 0}>
+      {#if activeShockBatches.length === 0}
+        <span class="hint">Keine Schocks aktiv. Setze Stress-Slider an einem Batch (rechts), um initialen Schock anzuwenden.</span>
+      {:else}
+        <span class="label">Initiale Schocks auf Start (heute):</span>
+        {#each activeShockBatches as b (b.id)}
+          {@const pct = store.stressPct(b.id)}
+          <span class="chip" class:up={pct > 0} class:down={pct < 0}>
+            <span class="dot" style:background={b.color}></span>
+            {b.name}: {pct > 0 ? "+" : ""}{pct.toFixed(0)} %
+          </span>
+        {/each}
+      {/if}
+    </div>
+  {/if}
+
   {#if localErr}
     <div class="err">{localErr}</div>
+  {/if}
+
+  {#if cbResult && simType === "combined"}
+    {#if cbResult.dates.length === 0}
+      <p class="empty">Keine Daten ({cbResult.error ?? "—"}).</p>
+    {:else}
+      <ForecastChart dates={cbResult.dates} bands={cbResult.bands} sample_paths={cbResult.sample_paths} />
+      <div class="metrics">
+        <div class="metric"><span class="m-label">Start nach Schock</span><span class="m-value">{fmtEur(cbResult.stats.start_value)}</span></div>
+        <div class="metric"><span class="m-label">P5 Ende</span><span class="m-value down">{fmtEur(cbResult.stats.p5_end)}</span></div>
+        <div class="metric"><span class="m-label">Median Ende</span><span class="m-value">{fmtEur(cbResult.stats.median_end)}</span></div>
+        <div class="metric"><span class="m-label">P95 Ende</span><span class="m-value up">{fmtEur(cbResult.stats.p95_end)}</span></div>
+        <div class="metric"><span class="m-label">Erwartet</span><span class="m-value">{fmtEur(cbResult.stats.expected_end)}</span></div>
+        <div class="metric"><span class="m-label">Δ Median</span><span class="m-value {colorClass(cbResult.stats.median_end - cbResult.stats.start_value)}">{pct(((cbResult.stats.median_end / Math.max(1e-9, cbResult.stats.start_value)) - 1) * 100)}</span></div>
+        <div class="metric"><span class="m-label">Pfade × Tage</span><span class="m-value">{cbResult.stats.n_paths.toLocaleString("de-DE")} × {cbResult.stats.horizon_days}</span></div>
+        <div class="metric"><span class="m-label">Schocks aktiv</span><span class="m-value">{Object.keys(cbResult.shocks).length}</span></div>
+      </div>
+      {#if cbResult.missing_tickers.length}
+        <p class="hint">Ohne Historie: {cbResult.missing_tickers.join(", ")}</p>
+      {/if}
+    {/if}
   {/if}
 
   {#if mcResult && simType === "montecarlo"}
@@ -433,5 +499,41 @@
     color: #7a818a;
     font-size: 0.8rem;
     margin: 0;
+  }
+  .shocks-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.6rem;
+    background: #2a1f0a;
+    border: 1px solid #5a3f10;
+    border-radius: 5px;
+    font-size: 0.82rem;
+  }
+  .shocks-summary.empty {
+    background: #11141a;
+    border-color: #2a2e36;
+  }
+  .shocks-summary .label {
+    color: #fbbf24;
+    font-weight: 500;
+  }
+  .shocks-summary .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.1rem 0.5rem;
+    background: #11141a;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+    color: #e6e6e6;
+  }
+  .shocks-summary .chip.up { color: #66d9a8; }
+  .shocks-summary .chip.down { color: #ff8a8a; }
+  .shocks-summary .chip .dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
   }
 </style>

@@ -63,7 +63,16 @@ def compute(
     history_window_years: int = 5,
     n_sample_paths: int = 8,
     seed: Optional[int] = None,
+    initial_shocks: Optional[dict[str, float]] = None,
 ) -> MonteCarloResult:
+    """Forward-Monte-Carlo.
+
+    Args:
+        initial_shocks: optionaler dict[stock_id, pct]. Wird vor dem Start auf
+            V_0 pro Holding angewendet (V_0' = V_0 * (1 + pct/100)). μ/σ/Σ aus
+            Historie bleiben unverändert — wir simulieren also die Erholung
+            (oder Weiterentwicklung) nach dem Schock.
+    """
     holdings = list(holdings)
     if not holdings:
         return _empty(horizon_days, n_paths, tickers_used=[], missing=[], error="Keine Holdings.")
@@ -95,6 +104,16 @@ def compute(
     L = _safe_cholesky(cov)
 
     V0 = df.iloc[-1].to_numpy().astype(np.float32)                # (n,)
+
+    if initial_shocks:
+        # Spaltenreihenfolge in df == stock_id-Reihenfolge
+        stock_ids = list(df.columns)
+        for i, sid in enumerate(stock_ids):
+            pct = initial_shocks.get(sid)
+            if pct is not None:
+                factor = max(1e-6, 1.0 + pct / 100.0)  # vor 0 schützen (log)
+                V0[i] = V0[i] * factor
+
     log_V0 = np.log(V0)
 
     rng = np.random.default_rng(seed)

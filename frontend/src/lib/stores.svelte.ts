@@ -5,11 +5,15 @@ import type {
   Batch,
   DndItem,
   EstimateIn,
+  GroupIn,
+  GroupNode,
   Holding,
   Portfolio,
   PricesResponse,
   Quote,
+  StockIn,
   StockNode,
+  StockPatch,
   TreeNode,
 } from "../types";
 
@@ -33,6 +37,7 @@ function createStore() {
   let saving = $state(false);
   let refreshingPrices = $state(false);
   let modalStockId = $state<string | null>(null);
+  let addStockModalOpen = $state(false);
   /** Stress-Schock pro Batch in Prozent. 0 = unverändert. Nur in-memory (Phase 6 speichert Szenarien). */
   let stressByBatch = $state<Record<string, number>>({});
 
@@ -242,6 +247,69 @@ function createStore() {
     }
   }
 
+  /** Liste aller Gruppen flach mit Tiefe und Voll-Pfad, zum Anzeigen in Dropdowns. */
+  function listGroups(): { id: string; name: string; path: string }[] {
+    const out: { id: string; name: string; path: string }[] = [];
+    const walk = (nodes: TreeNode[], path: string[]) => {
+      for (const n of nodes) {
+        if (n.type === "group") {
+          const newPath = [...path, n.name];
+          out.push({ id: n.id, name: n.name, path: newPath.join(" › ") });
+          walk(n.children, newPath);
+        }
+      }
+    };
+    walk(tree, []);
+    return out;
+  }
+
+  async function reloadStocks(): Promise<void> {
+    const s = await api.getStocks();
+    tree = s.tree;
+  }
+
+  async function addStock(body: StockIn): Promise<StockNode | null> {
+    try {
+      await api.addStock(body);
+      await reloadStocks();
+      return null as any;
+    } catch (e) {
+      error = (e as Error).message;
+      throw e;
+    }
+  }
+
+  async function patchStock(id: string, patch: StockPatch): Promise<void> {
+    try {
+      await api.patchStock(id, patch);
+      await reloadStocks();
+    } catch (e) {
+      error = (e as Error).message;
+      throw e;
+    }
+  }
+
+  async function deleteStockFromLibrary(id: string): Promise<void> {
+    try {
+      await api.deleteStock(id);
+      await reloadStocks();
+    } catch (e) {
+      error = (e as Error).message;
+      throw e;
+    }
+  }
+
+  async function addGroup(body: GroupIn): Promise<GroupNode | null> {
+    try {
+      const g = await api.addGroup(body);
+      await reloadStocks();
+      return g;
+    } catch (e) {
+      error = (e as Error).message;
+      throw e;
+    }
+  }
+
   async function deleteEstimate(stockId: string, estId: string): Promise<boolean> {
     try {
       await api.deleteEstimate(stockId, estId);
@@ -321,6 +389,20 @@ function createStore() {
     closeStockModal() {
       modalStockId = null;
     },
+    get addStockModalOpen() {
+      return addStockModalOpen;
+    },
+    openAddStockModal() {
+      addStockModalOpen = true;
+    },
+    closeAddStockModal() {
+      addStockModalOpen = false;
+    },
+    listGroups,
+    addStock,
+    patchStock,
+    deleteStockFromLibrary,
+    addGroup,
   };
 }
 

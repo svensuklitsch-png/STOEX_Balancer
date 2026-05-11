@@ -13,12 +13,21 @@
     store.setLibItems(e.detail.items);
     store.commitDndToPortfolio();
   }
+
+  async function confirmDelete(stockId: string, tickerLabel: string) {
+    if (!confirm(`"${tickerLabel}" aus der Bibliothek löschen?`)) return;
+    try {
+      await store.deleteStockFromLibrary(stockId);
+    } catch (e) {
+      alert(`Konnte nicht löschen: ${(e as Error).message}`);
+    }
+  }
 </script>
 
 <aside class="library">
   <header>
     <h2>Bibliothek</h2>
-    <span class="hint">→ in Batch ziehen</span>
+    <button class="add" onclick={() => store.openAddStockModal()} title="Neue Aktie hinzufügen">+ Aktie</button>
   </header>
 
   <div
@@ -51,9 +60,20 @@
             aria-label="Analystenschätzungen"
             title="Analystenschätzungen"
           >ⓘ</button>
+          <button
+            type="button"
+            class="del"
+            onclick={(e) => {
+              e.stopPropagation();
+              confirmDelete(item.stock_id, s.ticker);
+            }}
+            aria-label="Aus Bibliothek löschen"
+            title="Aus Bibliothek löschen"
+          >✕</button>
         {:else}
           <span class="ticker err">?</span>
           <span class="name">unbekannt: {item.stock_id}</span>
+          <span></span>
           <span></span>
           <span></span>
         {/if}
@@ -102,8 +122,8 @@
   }
   .card {
     display: grid;
-    grid-template-columns: 5.5rem 1fr 3rem 1.6rem;
-    gap: 0.5rem;
+    grid-template-columns: 5.5rem 1fr 2.6rem 1.4rem 1.4rem;
+    gap: 0.35rem;
     align-items: center;
     padding: 0.4rem 0.6rem;
     background: #1b2029;
@@ -148,20 +168,38 @@
   .avg.down {
     color: #ff8a8a;
   }
-  .info {
+  .info, .del {
     background: none;
     border: 1px solid transparent;
     color: #6b7280;
     cursor: pointer;
     border-radius: 4px;
-    padding: 0 0.3rem;
-    font-size: 0.95rem;
+    padding: 0 0.25rem;
+    font-size: 0.85rem;
     /* dnd-action soll Klicks auf Buttons NICHT als drag interpretieren */
     touch-action: auto;
   }
   .info:hover {
     color: #66d9a8;
     border-color: #2a3a32;
+  }
+  .del:hover {
+    color: #ff6b6b;
+    border-color: #5a2a30;
+  }
+  .add {
+    background: #1c2129;
+    color: #66d9a8;
+    border: 1px solid #2a3a32;
+    border-radius: 4px;
+    padding: 0.2rem 0.55rem;
+    font-size: 0.78rem;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .add:hover {
+    background: #1f2a23;
+    border-color: #66d9a8;
   }
   .empty {
     color: #6b7280;

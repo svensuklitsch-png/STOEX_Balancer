@@ -1,6 +1,12 @@
 import type {
   AnalystEstimate,
   EstimateIn,
+  GroupIn,
+  GroupNode,
+  ProbeResult,
+  StockIn,
+  StockNode,
+  StockPatch,
   HistoricalRequest,
   HistoricalResponse,
   CombinedRequest,
@@ -63,4 +69,34 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).then((r) => jsonOrThrow<CombinedResponse>(r)),
+
+  // Stock-Verwaltung
+  probeTicker: (ticker: string) =>
+    fetch(`/api/stocks/probe?ticker=${encodeURIComponent(ticker)}`).then((r) => jsonOrThrow<ProbeResult>(r)),
+  addStock: (body: StockIn) =>
+    fetch("/api/stocks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => jsonOrThrow<StockNode>(r)),
+  patchStock: (id: string, patch: StockPatch) =>
+    fetch(`/api/stocks/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }).then((r) => jsonOrThrow<StockNode>(r)),
+  deleteStock: async (id: string) => {
+    const res = await fetch(`/api/stocks/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  },
+  addGroup: (body: GroupIn) =>
+    fetch("/api/stocks/groups", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => jsonOrThrow<GroupNode>(r)),
+  deleteGroup: async (id: string) => {
+    const res = await fetch(`/api/stocks/groups/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  },
 };

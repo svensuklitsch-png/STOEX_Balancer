@@ -12,6 +12,37 @@ export interface EstimateIn {
   source: string;
 }
 
+export interface StockIn {
+  ticker: string;
+  name: string;
+  currency: string;
+  asset_class?: AssetClass;
+  group_id?: string | null;
+}
+
+export interface StockPatch {
+  ticker?: string;
+  name?: string;
+  currency?: string;
+  asset_class?: AssetClass;
+  group_id?: string | null;
+}
+
+export interface GroupIn {
+  name: string;
+  parent_id?: string | null;
+}
+
+export interface ProbeResult {
+  ticker: string;
+  found: boolean;
+  last_price?: number;
+  currency?: string | null;
+  exchange?: string | null;
+  name?: string | null;
+  error?: string | null;
+}
+
 export interface StockNode {
   id: string;
   type: "stock";

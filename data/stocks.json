@@ -44,6 +44,15 @@
           "currency": "USD",
           "asset_class": "stock",
           "analyst_estimates": []
+        },
+        {
+          "id": "stk_585df38f",
+          "type": "stock",
+          "ticker": "AMD",
+          "name": "Advanced Micro Devices, Inc.",
+          "currency": "USD",
+          "asset_class": "stock",
+          "analyst_estimates": []
         }
       ]
     },

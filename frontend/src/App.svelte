@@ -5,6 +5,7 @@
   import Library from "./Library.svelte";
   import Workspace from "./Workspace.svelte";
   import AnalystModal from "./AnalystModal.svelte";
+  import AddStockModal from "./AddStockModal.svelte";
   import SimPanel from "./SimPanel.svelte";
 
   type Pane = "lib" | "sim" | "work";
@@ -70,6 +71,10 @@
 
   {#if store.modalStockId}
     <AnalystModal stockId={store.modalStockId} onClose={() => store.closeStockModal()} />
+  {/if}
+
+  {#if store.addStockModalOpen}
+    <AddStockModal onClose={() => store.closeAddStockModal()} />
   {/if}
 </div>
 

@@ -9,7 +9,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-DriftMode = Literal["historical", "analyst", "analyst_blend", "capm", "zero"]
+DriftMode = Literal["historical", "analyst", "analyst_blend", "capm", "capm_yahoo", "zero"]
 DistributionMode = Literal["normal", "student_t", "bootstrap"]
 VolatilityMode = Literal["constant", "ewma"]
 

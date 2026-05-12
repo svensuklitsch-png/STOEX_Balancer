@@ -52,11 +52,20 @@
     },
     {
       value: "capm",
-      label: "CAPM",
+      label: "CAPM (hist. β)",
       tip: "μ = rf + β·(μ_Markt − rf), β aus Cov(Asset, Markt) der Historie.",
       description:
         "Marktbasiert. β aus historischer Kovarianz zum Markt-Index der Native-Currency (USD→S&P 500, " +
         "EUR→Euro Stoxx 50, …). μ_Markt und rf gibst du als Parameter vor — viel stabiler als Drift aus Einzeltitel-Historie.",
+    },
+    {
+      value: "capm_yahoo",
+      label: "CAPM (Yahoo-β)",
+      tip: "μ = rf + β_Yahoo·(μ_Markt − rf). Defensive Titel (β<1) bekommen weniger Drift, aggressive (β>1) mehr.",
+      description:
+        "Wie CAPM, aber β kommt direkt aus Yahoo (geglättet, 5J wöchentlich gegen S&P 500). Stabiler als " +
+        "hist-β-Schätzung aus eigener Holdings-Historie. Fehlt das Yahoo-β für eine Aktie → Fallback auf hist-β. " +
+        "Bedingt voherigen ↻ Fundamentals-Refresh.",
     },
     {
       value: "zero",
@@ -141,7 +150,7 @@
 
   // Welche Parameter sind relevant zur aktuellen Auswahl?
   const showAnalystWeight = $derived(choice.drift === "analyst_blend");
-  const showCapm = $derived(choice.drift === "capm");
+  const showCapm = $derived(choice.drift === "capm" || choice.drift === "capm_yahoo");
   const showStudentT = $derived(choice.distribution === "student_t");
   const showBootstrap = $derived(choice.distribution === "bootstrap");
   const showEwma = $derived(choice.volatility === "ewma");
@@ -235,7 +244,11 @@
           </p>
         </div>
         <p class="p-hint">
-          β wird automatisch aus der Historie gegen den Markt-Index der Native-Currency geschätzt (USD→^GSPC, EUR→^STOXX50E, …).
+          {#if choice.drift === "capm_yahoo"}
+            β kommt aus Yahoo (geglättet, 5J wöchentlich). Fehlt es für eine Aktie → Fallback auf hist-β gegen Markt-Index der Native-Currency.
+          {:else}
+            β wird automatisch aus der Historie gegen den Markt-Index der Native-Currency geschätzt (USD→^GSPC, EUR→^STOXX50E, …).
+          {/if}
         </p>
       {/if}
 

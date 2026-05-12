@@ -6,6 +6,7 @@
   import type { Batch, DndItem } from "./types";
   import FundamentalsView from "./FundamentalsView.svelte";
   import { aggregateBatch, COMPACT_FIELDS, formatValue, LABEL, colorClassFor } from "./lib/fundamentalsFormat";
+  import { batchRiskMix, RISK_COLOR } from "./lib/riskClass";
 
   interface Props {
     batch: Batch;
@@ -68,6 +69,14 @@
   let fundamentalsOpen = $state(false);
   const aggregate = $derived(
     aggregateBatch(
+      batch,
+      store.fundamentals,
+      (sid) => store.getStock(sid)?.ticker,
+      (sid, qty) => store.holdingValueEur(sid, qty),
+    ),
+  );
+  const riskMix = $derived(
+    batchRiskMix(
       batch,
       store.fundamentals,
       (sid) => store.getStock(sid)?.ticker,
@@ -175,6 +184,40 @@
       <button class="reset" onclick={resetStress} title="Stress zurücksetzen">↺</button>
     {/if}
   </div>
+
+  {#if riskMix && (riskMix.defensive + riskMix.neutral + riskMix.aggressive) > 0}
+    <div class="risk-mix" title="EUR-gewichtete Risiko-Mischung. Klasse aus Yahoo-β, Sektor und Div-Yield abgeleitet.">
+      <span class="risk-mix-label">Risiko-Mix</span>
+      <div class="risk-bar">
+        {#if riskMix.defensive > 0}
+          <div class="risk-seg" style:width={`${riskMix.defensive * 100}%`}
+               style:background={RISK_COLOR.defensive}
+               title={`Defensiv: ${(riskMix.defensive * 100).toFixed(0)} %`}></div>
+        {/if}
+        {#if riskMix.neutral > 0}
+          <div class="risk-seg" style:width={`${riskMix.neutral * 100}%`}
+               style:background={RISK_COLOR.neutral}
+               title={`Neutral: ${(riskMix.neutral * 100).toFixed(0)} %`}></div>
+        {/if}
+        {#if riskMix.aggressive > 0}
+          <div class="risk-seg" style:width={`${riskMix.aggressive * 100}%`}
+               style:background={RISK_COLOR.aggressive}
+               title={`Aggressiv: ${(riskMix.aggressive * 100).toFixed(0)} %`}></div>
+        {/if}
+        {#if riskMix.unknown > 0}
+          <div class="risk-seg unk" style:width={`${riskMix.unknown * 100}%`}
+               title={`Unbekannt: ${(riskMix.unknown * 100).toFixed(0)} %`}></div>
+        {/if}
+      </div>
+      <span class="risk-pct"
+            style:color={RISK_COLOR.defensive}
+            title="Defensiv">{Math.round(riskMix.defensive * 100)}%</span>
+      <span class="risk-pct"
+            style:color={RISK_COLOR.neutral}>{Math.round(riskMix.neutral * 100)}%</span>
+      <span class="risk-pct"
+            style:color={RISK_COLOR.aggressive}>{Math.round(riskMix.aggressive * 100)}%</span>
+    </div>
+  {/if}
 
   {#if aggregate.holdings_with_cache > 0}
     <div class="fund-compact">
@@ -607,5 +650,45 @@
     background: #0f1115;
     border: 1px solid #2a2e36;
     border-radius: 5px;
+  }
+  .risk-mix {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto auto;
+    gap: 0.4rem 0.5rem;
+    align-items: center;
+    padding: 0.3rem 0.55rem;
+    background: #11141a;
+    border-radius: 5px;
+    font-size: 0.75rem;
+    color: #c8ccd2;
+  }
+  .risk-mix-label {
+    color: #7a818a;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 0.68rem;
+  }
+  .risk-bar {
+    display: flex;
+    width: 100%;
+    height: 0.55rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #0a0c10;
+  }
+  .risk-seg {
+    height: 100%;
+  }
+  .risk-seg.unk {
+    background: repeating-linear-gradient(
+      45deg, #2a2e36, #2a2e36 4px, #0a0c10 4px, #0a0c10 8px
+    );
+  }
+  .risk-pct {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    font-size: 0.7rem;
+    min-width: 1.8rem;
+    text-align: right;
   }
 </style>

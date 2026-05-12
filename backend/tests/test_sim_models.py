@@ -305,6 +305,52 @@ def test_bootstrap_runs_and_bands_ordered(client):
         assert p5 <= p25 <= p50 <= p75 <= p95
 
 
+def test_capm_yahoo_drift_uses_provided_beta():
+    """Unit-Test: capm_yahoo nimmt yahoo_betas direkt, kein Cov-Schätzung nötig."""
+    from backend.sim.models import ModelChoice, drift
+
+    log_returns = pd.DataFrame({
+        "stk_a": np.random.default_rng(0).normal(0, 0.01, 100),
+        "stk_b": np.random.default_rng(1).normal(0, 0.01, 100),
+    })
+    yahoo_betas = {"stk_a": 1.5, "stk_b": 0.5}
+    choice = ModelChoice(drift="capm_yahoo", capm_rf=0.02, capm_market_return=0.07)
+    mu = drift.compute_mu(log_returns, choice, yahoo_betas=yahoo_betas)
+    rf_d = math.log(1.02) / 252
+    mkt_d = math.log(1.07) / 252
+    excess = mkt_d - rf_d
+    expected_a = rf_d + 1.5 * excess
+    expected_b = rf_d + 0.5 * excess
+    assert mu[0] == pytest.approx(expected_a, abs=1e-7)
+    assert mu[1] == pytest.approx(expected_b, abs=1e-7)
+
+
+def test_capm_yahoo_falls_back_to_hist_beta_when_missing():
+    """Wenn yahoo-β für einen Stock fehlt, falls auf hist-β zurück (über Markt-Reihe)."""
+    from backend.sim.models import ModelChoice, drift
+
+    rng = np.random.default_rng(0)
+    n = 200
+    dates = pd.bdate_range("2024-01-01", periods=n)
+    r_m = rng.normal(0.0004, 0.01, size=n)
+    r_a = 1.3 * r_m + rng.normal(0, 0.003, size=n)   # β_a ≈ 1.3
+    log_returns = pd.DataFrame({"stk_a": r_a}, index=dates)
+    market_log = {"EUR": pd.Series(r_m, index=dates)}
+    stock_curr = {"stk_a": "EUR"}
+
+    # yahoo_betas leer → muss zur hist-β-Schätzung fallen
+    choice = ModelChoice(drift="capm_yahoo", capm_rf=0.02, capm_market_return=0.07)
+    mu = drift.compute_mu(
+        log_returns, choice,
+        stock_currencies=stock_curr, market_log_returns=market_log,
+        yahoo_betas={},
+    )
+    rf_d = math.log(1.02) / 252
+    mkt_d = math.log(1.07) / 252
+    expected = rf_d + 1.3 * (mkt_d - rf_d)
+    assert mu[0] == pytest.approx(expected, rel=0.3)
+
+
 def test_multi_slot_pool_returns_slot_medians(client):
     """Multi-Slot: zwei Modelle parallel — Response enthaelt slot_median_paths / ends."""
     base_choice = {

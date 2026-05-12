@@ -5,7 +5,7 @@ from typing import Dict, Literal, Optional
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from backend.core import storage
+from backend.core import fundamentals as fundamentals_cache, storage
 from backend.sim import historical, montecarlo, scenario as scenario_sim
 from backend.sim.models import ModelChoice
 from backend.sim.selection import resolve
@@ -132,6 +132,11 @@ def sim_montecarlo(req: MonteCarloRequest) -> dict:
         stocks_doc, holdings, req.models, model_slots=req.model_slots,
     )
     stock_overrides = _collect_drift_overrides(stocks_doc, holdings)
+    yahoo_betas = (
+        _collect_yahoo_betas(holdings)
+        if _needs_yahoo_betas(req.models, req.model_slots, stock_overrides)
+        else None
+    )
 
     result = montecarlo.compute(
         holdings,
@@ -143,6 +148,7 @@ def sim_montecarlo(req: MonteCarloRequest) -> dict:
         models=req.models,
         stock_overrides=stock_overrides,
         model_slots=req.model_slots,
+        yahoo_betas=yahoo_betas,
     )
     out = _serialize_mc(result, req)
     if req.models is not None:
@@ -232,6 +238,11 @@ def sim_combined(req: CombinedRequest) -> dict:
         stocks_doc, holdings, req.models, req.analyst_weight, model_slots=req.model_slots,
     )
     stock_overrides = _collect_drift_overrides(stocks_doc, holdings)
+    yahoo_betas = (
+        _collect_yahoo_betas(holdings)
+        if _needs_yahoo_betas(req.models, req.model_slots, stock_overrides)
+        else None
+    )
 
     result = montecarlo.compute(
         holdings,
@@ -246,6 +257,7 @@ def sim_combined(req: CombinedRequest) -> dict:
         models=req.models,
         stock_overrides=stock_overrides,
         model_slots=req.model_slots,
+        yahoo_betas=yahoo_betas,
     )
     out = _serialize_mc(result, req)
     out["shocks"] = req.shocks
@@ -272,6 +284,38 @@ def _index_estimates(stocks_doc: dict) -> dict[str, list[dict]]:
                 walk(n.get("children", []))
 
     walk(stocks_doc.get("tree", []))
+    return out
+
+
+def _needs_yahoo_betas(
+    models: Optional[ModelChoice],
+    model_slots: Optional[list[ModelChoice]],
+    stock_overrides: dict[str, str],
+) -> bool:
+    if models is not None and models.drift == "capm_yahoo":
+        return True
+    if model_slots and any(s.drift == "capm_yahoo" for s in model_slots):
+        return True
+    if any(m == "capm_yahoo" for m in stock_overrides.values()):
+        return True
+    return False
+
+
+def _collect_yahoo_betas(holdings: list) -> dict[str, float]:
+    """stock_id → beta_yahoo aus dem fundamentals-Cache.
+
+    Stocks ohne Cache-Eintrag oder ohne ``beta_yahoo`` fehlen — die Sim faellt
+    fuer sie auf hist-β zurueck.
+    """
+    cache = fundamentals_cache.latest_cached()
+    out: dict[str, float] = {}
+    for h in holdings:
+        entry = cache.get(h.ticker)
+        if not entry:
+            continue
+        beta = entry.data.get("beta_yahoo")
+        if isinstance(beta, (int, float)) and beta == beta:    # NaN-Filter
+            out[h.stock_id] = float(beta)
     return out
 
 

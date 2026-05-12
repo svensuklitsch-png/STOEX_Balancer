@@ -3,6 +3,7 @@
   import type { DriftMode, StockNode } from "./types";
   import { IMPLEMENTED_DRIFT } from "./types";
   import FundamentalsView from "./FundamentalsView.svelte";
+  import { classifyRisk, RISK_LABEL, RISK_COLOR } from "./lib/riskClass";
 
   interface Props {
     stockId: string;
@@ -13,6 +14,7 @@
   let stock = $derived<StockNode | undefined>(store.getStock(stockId));
   let avg = $derived(store.averageGrowth(stockId));
   let fundamentals = $derived(store.getFundamentals(stockId));
+  let risk = $derived(fundamentals ? classifyRisk(fundamentals.data) : null);
 
   let growthDraft = $state("");
   let sourceDraft = $state("");
@@ -118,6 +120,12 @@
       <section class="fundamentals">
         <div class="fund-head">
           <h3>Fundamentaldaten</h3>
+          {#if risk && risk.cls}
+            <span class="risk-badge" style:--rc={RISK_COLOR[risk.cls]}
+                  title={`Score ${risk.score.toFixed(2)} · aus β ${risk.parts.beta !== null ? "✓" : "—"} · Sektor ${risk.parts.sector !== null ? "✓" : "—"} · Div ${risk.parts.div !== null ? "✓" : "—"}`}>
+              <span class="risk-dot"></span> {RISK_LABEL[risk.cls]}
+            </span>
+          {/if}
           <button
             class="refresh-btn"
             type="button"
@@ -450,6 +458,26 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.5rem;
+  }
+  .risk-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--rc);
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--rc);
+    margin-left: auto;
+  }
+  .risk-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--rc);
   }
   .refresh-btn {
     background: #1c2129;

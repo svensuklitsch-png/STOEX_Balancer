@@ -34,6 +34,7 @@ def compute_mu(
     stock_currencies: Optional[dict[str, str]] = None,
     market_log_returns: Optional[dict[str, pd.Series]] = None,
     stock_overrides: Optional[dict[str, str]] = None,
+    yahoo_betas: Optional[dict[str, float]] = None,
 ) -> np.ndarray:
     """μ-Vektor (n_assets,), Reihenfolge = ``log_returns.columns``, dtype=float32.
 
@@ -43,11 +44,14 @@ def compute_mu(
         market_log_returns: ``{currency: log_returns_series}``. Wird für CAPM gebraucht.
         stock_overrides: ``{stock_id: drift_mode}``. Falls für einen Stock gesetzt,
             überschreibt das den globalen ``choice.drift`` *für diesen Stock*.
+        yahoo_betas: ``{stock_id: beta_yahoo}``. Wird für ``capm_yahoo`` genutzt.
+            Bei fehlendem β für einen Stock fällt der Mode auf hist-β-CAPM zurück.
     """
     stock_ids = list(log_returns.columns)
     hist_mu = log_returns.mean().to_numpy().astype(np.float32)
 
     _capm_cache: Optional[np.ndarray] = None
+    _capm_yahoo_cache: Optional[np.ndarray] = None
     _analyst_blend_cache: Optional[np.ndarray] = None
     _analyst_pure_cache: Optional[np.ndarray] = None
 
@@ -66,6 +70,19 @@ def compute_mu(
                 market_return_annual=float(choice.capm_market_return),
             )
         return _capm_cache
+
+    def get_capm_yahoo() -> np.ndarray:
+        nonlocal _capm_yahoo_cache
+        if _capm_yahoo_cache is None:
+            _capm_yahoo_cache = _capm_yahoo_mu(
+                log_returns, stock_ids, hist_mu,
+                yahoo_betas or {},
+                stock_currencies or {},
+                market_log_returns or {},
+                rf_annual=float(choice.capm_rf),
+                market_return_annual=float(choice.capm_market_return),
+            )
+        return _capm_yahoo_cache
 
     def get_analyst_blend() -> np.ndarray:
         nonlocal _analyst_blend_cache
@@ -95,6 +112,8 @@ def compute_mu(
             return float(get_analyst_blend()[i])
         if mode == "capm":
             return float(get_capm()[i])
+        if mode == "capm_yahoo":
+            return float(get_capm_yahoo()[i])
         raise ValueError(f"Unbekannter Drift-Modus: {mode}")
 
     overrides = stock_overrides or {}
@@ -121,6 +140,55 @@ def _analyst_mu(
         factor_annual = max(1e-6, 1.0 + annual_pct / 100.0)
         analyst_mu_daily = math.log(factor_annual) / 252.0
         out[i] = (1 - w) * float(hist_mu[i]) + w * np.float32(analyst_mu_daily)
+    return out
+
+
+def _capm_yahoo_mu(
+    log_returns: pd.DataFrame,
+    stock_ids: list[str],
+    hist_mu: np.ndarray,
+    yahoo_betas: dict[str, float],
+    stock_currencies: dict[str, str],
+    market_log_returns: dict[str, pd.Series],
+    rf_annual: float,
+    market_return_annual: float,
+) -> np.ndarray:
+    """CAPM mit β aus Yahoo statt aus historischer Kovarianz.
+
+    Fallback pro Stock, wenn yahoo-β nicht vorhanden:
+    - falls Markt-Reihe verfügbar → schätze β historisch (wie ``_capm_mu``)
+    - sonst → historischer μ
+    """
+    rf_daily = math.log(max(1e-6, 1.0 + rf_annual)) / 252.0
+    mu_market_daily = math.log(max(1e-6, 1.0 + market_return_annual)) / 252.0
+    excess = mu_market_daily - rf_daily
+
+    out = np.full(len(stock_ids), rf_daily, dtype=np.float32)
+    for i, sid in enumerate(stock_ids):
+        beta = yahoo_betas.get(sid)
+        if beta is not None and np.isfinite(beta):
+            out[i] = np.float32(rf_daily + float(beta) * excess)
+            continue
+        # Fallback: hist-β über Markt-Reihe, sonst hist-μ
+        ccy = stock_currencies.get(sid)
+        market_series = market_log_returns.get(ccy) if ccy else None
+        if market_series is None or market_series.empty:
+            out[i] = hist_mu[i]
+            continue
+        asset = log_returns[sid].dropna()
+        common = asset.index.intersection(market_series.index)
+        if len(common) < 20:
+            out[i] = hist_mu[i]
+            continue
+        a = asset.loc[common].to_numpy()
+        m = market_series.loc[common].to_numpy()
+        var_m = float(np.var(m))
+        if var_m <= 0:
+            out[i] = hist_mu[i]
+            continue
+        cov_am = float(np.mean((a - a.mean()) * (m - m.mean())))
+        beta_hist = cov_am / var_m
+        out[i] = np.float32(rf_daily + beta_hist * excess)
     return out
 
 

@@ -102,6 +102,7 @@ def compute(
     models: Optional[ModelChoice] = None,
     stock_overrides: Optional[dict[str, str]] = None,
     model_slots: Optional[list[ModelChoice]] = None,
+    yahoo_betas: Optional[dict[str, float]] = None,
 ) -> MonteCarloResult:
     """Forward-Monte-Carlo.
 
@@ -159,12 +160,14 @@ def compute(
             ctx=ctx, horizon_days=horizon_days, n_paths_total=n_paths,
             n_sample_paths=n_sample_paths, seed=seed,
             analyst_growth=analyst_growth, stock_overrides=stock_overrides,
+            yahoo_betas=yahoo_betas,
             model_slots=model_slots,
         )
     return _compute_single_slot(
         ctx=ctx, horizon_days=horizon_days, n_paths=n_paths,
         n_sample_paths=n_sample_paths, seed=seed,
         analyst_growth=analyst_growth, stock_overrides=stock_overrides,
+        yahoo_betas=yahoo_betas,
         choice=models,
     )
 
@@ -203,9 +206,9 @@ def _prepare_context(
                       error=f"Zu groß: {n_paths_total} Pfade × {horizon_days} Tage × {n_assets} Assets "
                             f"= {cells:,} Zellen (max {MAX_CELLS:,}).")
 
-    # --- Markt-Indizes für CAPM (irgendein Slot CAPM, oder Per-Stock-Override CAPM) ---
-    needs_capm = any(c.drift == "capm" for c in all_choices) or any(
-        m == "capm" for m in (stock_overrides or {}).values()
+    # --- Markt-Indizes für CAPM (irgendein Slot CAPM/CAPM-Yahoo, oder Per-Stock-Override) ---
+    needs_capm = any(c.drift in ("capm", "capm_yahoo") for c in all_choices) or any(
+        m in ("capm", "capm_yahoo") for m in (stock_overrides or {}).values()
     )
     stock_currencies = {h.stock_id: h.currency for h in holdings}
     market_log_returns: dict[str, pd.Series] = {}
@@ -262,6 +265,7 @@ def _compute_port_paths(
     choice: ModelChoice,
     analyst_growth: Optional[dict[str, float]],
     stock_overrides: Optional[dict[str, str]],
+    yahoo_betas: Optional[dict[str, float]] = None,
 ) -> tuple[np.ndarray, np.random.Generator]:
     """Eine Sim-Pass: rechnet Portfolio-Pfade für genau einen ModelChoice.
 
@@ -273,6 +277,7 @@ def _compute_port_paths(
         stock_currencies=ctx.stock_currencies,
         market_log_returns=ctx.market_log_returns,
         stock_overrides=stock_overrides,
+        yahoo_betas=yahoo_betas,
     )
     rng = np.random.default_rng(seed)
     shocks = distribution.generate_correlated_shocks(
@@ -302,11 +307,13 @@ def _compute_single_slot(
     seed: Optional[int],
     analyst_growth: Optional[dict[str, float]],
     stock_overrides: Optional[dict[str, str]],
+    yahoo_betas: Optional[dict[str, float]],
     choice: ModelChoice,
 ) -> MonteCarloResult:
     try:
         port, rng = _compute_port_paths(
             ctx, horizon_days, n_paths, seed, choice, analyst_growth, stock_overrides,
+            yahoo_betas=yahoo_betas,
         )
     except ValueError as e:
         return _empty(horizon_days, n_paths, tickers_used=ctx.tickers_used,
@@ -352,6 +359,7 @@ def _compute_multi_slot(
     seed: Optional[int],
     analyst_growth: Optional[dict[str, float]],
     stock_overrides: Optional[dict[str, str]],
+    yahoo_betas: Optional[dict[str, float]],
     model_slots: list[ModelChoice],
 ) -> MonteCarloResult:
     k = len(model_slots)
@@ -369,6 +377,7 @@ def _compute_multi_slot(
             port, rng = _compute_port_paths(
                 ctx, horizon_days, paths_per_slot, slot_seed,
                 slot_choice, analyst_growth, stock_overrides,
+                yahoo_betas=yahoo_betas,
             )
         except ValueError as e:
             return _empty(horizon_days, n_paths_total, tickers_used=ctx.tickers_used,

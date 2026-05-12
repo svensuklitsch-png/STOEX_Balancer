@@ -200,7 +200,7 @@ export interface HistoricalResponse {
   window_years: number;
 }
 
-export type DriftMode = "historical" | "analyst" | "analyst_blend" | "capm" | "zero";
+export type DriftMode = "historical" | "analyst" | "analyst_blend" | "capm" | "capm_yahoo" | "zero";
 export type DistributionMode = "normal" | "student_t" | "bootstrap";
 export type VolatilityMode = "constant" | "ewma";
 
@@ -239,7 +239,7 @@ export const DEFAULT_MODEL_CHOICE: ModelChoice = {
 };
 
 /** Welche Modi sind in welcher Phase real implementiert. */
-export const IMPLEMENTED_DRIFT: DriftMode[] = ["historical", "analyst", "analyst_blend", "capm", "zero"];
+export const IMPLEMENTED_DRIFT: DriftMode[] = ["historical", "analyst", "analyst_blend", "capm", "capm_yahoo", "zero"];
 export const IMPLEMENTED_DISTRIBUTION: DistributionMode[] = ["normal", "student_t", "bootstrap"];
 export const IMPLEMENTED_VOLATILITY: VolatilityMode[] = ["constant", "ewma"];
 

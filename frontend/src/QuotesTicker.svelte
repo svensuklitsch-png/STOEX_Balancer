@@ -51,25 +51,50 @@
     `Wirecard 2020: 1,9 Mrd. € auf philippinischen Treuhandkonten, die nie existierten. DAX-Konzern in 7 Tagen pleite.`,
     `GameStop Januar 2021: Eine vergessene Videospielkette stieg in 3 Wochen um 1.700 %. Wer am Hoch kaufte, verlor 80 %.`,
 
-    // --- Sprichwörter ---
+    // --- Deutsche Börsenweisheiten ---
     `„Hin und her macht Taschen leer." — Börsenweisheit`,
     `„Greife nie in ein fallendes Messer." — Börsensprichwort`,
     `„Bullen verdienen Geld, Bären verdienen Geld, Schweine werden geschlachtet." — Wall Street`,
-    `„The trend is your friend — bis er endet." — Trader-Weisheit`,
-    `„Sell in May and go away." — englische Börsenweisheit`,
-    `„Wenn der Taxifahrer Aktientipps gibt, ist es Zeit zu verkaufen." — Börsenweisheit`,
     `„Bäume wachsen nicht in den Himmel." — Börsensprichwort`,
+    `„Sell in May and go away — but remember to come back in September." — englische Börsenweisheit`,
+    `„Wenn der Taxifahrer Aktientipps gibt, ist es Zeit zu verkaufen." — Börsenweisheit`,
+    `„The trend is your friend — bis er endet." — Trader-Weisheit`,
+    `„Kaufe billig, verkaufe teuer." — der älteste Börsenspruch überhaupt`,
+    `„Wer streut, rutscht nicht aus." — deutsche Börsenweisheit zur Diversifikation`,
+    `„Gewinne laufen lassen, Verluste begrenzen." — Trader-Disziplin`,
+    `„Die Hausse nährt die Hausse — und die Baisse nährt die Baisse." — Börsenweisheit`,
+    `„An der Börse ist alles möglich, auch das Gegenteil." — André Kostolany`,
+    `„Aktien kaufen, Schlaftabletten nehmen, in zehn Jahren reich aufwachen." — André Kostolany`,
+    `„Wer ohne Geld an die Börse geht, kommt mit Erfahrung zurück. Wer mit Erfahrung an die Börse geht, kommt mit Geld zurück." — André Kostolany`,
+    `„Ein Aktionär muss zwei Eigenschaften haben: rechnen können und schweigen können." — André Kostolany`,
+    `„Mehr Geld wurde mit Sitzen verdient als mit Handeln." — André Kostolany`,
+    `„Wer den Pfennig nicht ehrt, ist des Talers nicht wert." — altes deutsches Sprichwort`,
+    `„Wenn die Kanonen donnern, soll man kaufen — wenn die Geigen klingen, verkaufen." — Nathan Rothschild zugeschrieben`,
+    `„Der Markt hat immer recht. Auch wenn er irrational ist." — Trader-Weisheit`,
+    `„Buy the rumor, sell the news." — Wall-Street-Spruch`,
+    `„Don't fight the Fed." — Wall-Street-Spruch`,
+    `„Cash is King — vor allem in der Krise." — Börsenweisheit`,
+    `„Wer Aktien hat, hat Sorgen. Wer keine hat, hat noch mehr Sorgen." — deutsche Börsenweisheit`,
+    `„Aktien sind wie Busse — es kommt immer der nächste." — Antidot gegen FOMO`,
+    `„Geduld ist die wertvollste Aktie an der Börse." — Sprichwort`,
+    `„Was nichts kostet, ist nichts wert — außer einem Free Lunch namens Diversifikation." — abgeleitet von Markowitz`,
+    `„Sparen ist Verzicht auf Konsum heute zugunsten von Konsum morgen." — Wirtschaftsweise`,
+    `„Geld kommt zu Geld." — altes deutsches Sprichwort`,
+    `„Auch eine kaputte Uhr zeigt zweimal am Tag die richtige Zeit — und manch ein Analyst hat zweimal pro Zyklus recht." — Trader-Spott`,
+    `„Aktien sind langfristig die zweitbeste Anlage. Die beste ist ein gut bezahlter Job." — Sprichwort unter Praktikern`,
 
     // --- Motivation ---
     `„Zinseszins ist das achte Weltwunder. Wer ihn versteht, verdient daran; wer nicht, zahlt." — Albert Einstein (zugeschrieben)`,
     `„Zeit im Markt schlägt das Timing des Marktes." — Investmentweisheit`,
     `„Wohlstand besteht nicht aus großem Besitz, sondern aus wenigen Bedürfnissen." — Epiktet`,
     `„Reichtum ist die Frucht von Geduld und nüchternem Urteil." — Sprichwort`,
+    `„Eine Aktie ist ein Anteil an einem realen Unternehmen, nicht nur ein Ticker." — Value-Investing-Mantra`,
+    `„Wer keine Geduld hat, hat an der Börse nichts zu suchen." — Börsenweisheit`,
   ];
 
-  /** Sekunden pro vollständige Rotation. Längere Liste → höhere Dauer wählen,
-   *  damit die Schrift nicht zu schnell läuft. */
-  const DURATION_SEC = 180;
+  /** Sekunden pro vollständige Rotation. Bei ~65 Zitaten = ~7 s pro Zitat
+   *  durchschnittlich — entspannt lesbar ohne anstrengend zu sein. */
+  const DURATION_SEC = 480;
 
   let paused = $state(false);
 </script>

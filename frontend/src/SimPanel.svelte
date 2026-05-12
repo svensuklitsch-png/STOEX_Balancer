@@ -4,6 +4,7 @@
   import { fmtEur } from "./lib/format";
   import HistoricalChart from "./HistoricalChart.svelte";
   import ForecastChart from "./ForecastChart.svelte";
+  import ModelSelector from "./ModelSelector.svelte";
   import type {
     CombinedResponse,
     HistoricalResponse,
@@ -12,7 +13,9 @@
     ScenarioConfigInput,
     SimScope,
     Selection,
+    ModelChoice,
   } from "./types";
+  import { DEFAULT_MODEL_CHOICE } from "./types";
 
   type SimType = "historical" | "scenario" | "montecarlo" | "combined";
 
@@ -35,6 +38,10 @@
   let cbUseScenarios = $state(false);   // Szenarien anwenden (nutzt scConfigs)
   let cbUseAnalysts = $state(false);    // Analystenwerte einfließen lassen
   let cbAnalystWeightPct = $state(50);  // 0..100
+
+  // --- Modell-Override (gemeinsam für MC & Combined) ---
+  let useModelOverride = $state(false);
+  let modelChoice = $state<ModelChoice>({ ...DEFAULT_MODEL_CHOICE });
 
   /** Pro Szenario-ID: angehakt / Skala (%) / Start (Monate ab heute) / Dauer (Monate). */
   type ScConfig = { checked: boolean; scale_pct: number; start_months: number; duration_months: number };
@@ -118,6 +125,7 @@
           selection: currentSelection(),
           horizon_years: horizonYears,
           n_paths: nPaths,
+          models: useModelOverride ? modelChoice : null,
         });
         result = null;
         cbResult = null;
@@ -129,7 +137,8 @@
           n_paths: nPaths,
           shocks: cbUseShocks ? activeShocks : {},
           scenarios: cbUseScenarios ? selectedScenarios : [],
-          analyst_weight: cbUseAnalysts ? cbAnalystWeightPct / 100 : 0,
+          analyst_weight: cbUseAnalysts && !useModelOverride ? cbAnalystWeightPct / 100 : 0,
+          models: useModelOverride ? modelChoice : null,
         });
         result = null;
         mcResult = null;
@@ -338,6 +347,24 @@
     {/if}
   {/if}
 
+  {#snippet modelSection(label: string)}
+    <div class="cb-section" class:on={useModelOverride}>
+      <label class="cb-head">
+        <input type="checkbox" bind:checked={useModelOverride} />
+        <span>{label}</span>
+      </label>
+      {#if useModelOverride}
+        <div class="cb-body model-body">
+          <ModelSelector bind:choice={modelChoice} />
+        </div>
+      {/if}
+    </div>
+  {/snippet}
+
+  {#if simType === "montecarlo"}
+    {@render modelSection("Modell-Override (Drift / Verteilung / Volatilität)")}
+  {/if}
+
   {#if simType === "combined"}
     <div class="combined-toggles">
       <!-- 1. Initial-Schock -->
@@ -377,27 +404,31 @@
       </div>
 
       <!-- 3. Analystenwerte -->
-      <div class="cb-section" class:on={cbUseAnalysts}>
+      <div class="cb-section" class:on={cbUseAnalysts} class:dimmed={useModelOverride}>
         <label class="cb-head">
-          <input type="checkbox" bind:checked={cbUseAnalysts} />
+          <input type="checkbox" bind:checked={cbUseAnalysts} disabled={useModelOverride} />
           <span>Analystenwerte einfließen lassen</span>
         </label>
         {#if cbUseAnalysts}
           <div class="cb-body analyst-body">
             <label class="param">
               <span>Gewicht μ_Analyst</span>
-              <input type="range" min="0" max="100" step="5" bind:value={cbAnalystWeightPct} />
-              <input type="number" min="0" max="100" step="5" bind:value={cbAnalystWeightPct} class="num" />
+              <input type="range" min="0" max="100" step="5" bind:value={cbAnalystWeightPct} disabled={useModelOverride} />
+              <input type="number" min="0" max="100" step="5" bind:value={cbAnalystWeightPct} class="num" disabled={useModelOverride} />
               <span class="unit">%</span>
             </label>
             <p class="hint">
-              {cbAnalystWeightPct === 0 ? "Kein Analyst-Einfluss (= historischer Drift)." :
+              {useModelOverride ? "Modell-Override aktiv — diese Sektion ist deaktiviert. Stelle Drift im Modell-Bereich um." :
+               cbAnalystWeightPct === 0 ? "Kein Analyst-Einfluss (= historischer Drift)." :
                cbAnalystWeightPct === 100 ? "Reiner Analystwert pro Aktie statt historischem Drift." :
                `Blend: ${100 - cbAnalystWeightPct}% historisch + ${cbAnalystWeightPct}% Analyst pro Aktie. Aktien ohne Analystenschätzung bleiben rein historisch.`}
             </p>
           </div>
         {/if}
       </div>
+
+      <!-- 4. Modell-Override -->
+      {@render modelSection("Modell-Override (Drift / Verteilung / Volatilität)")}
     </div>
   {/if}
 
@@ -824,6 +855,14 @@
   .analyst-body {
     flex-direction: column;
     align-items: stretch;
+  }
+  .model-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cb-section.dimmed .cb-head {
+    color: #6b7280;
+    cursor: not-allowed;
   }
   .analyst-body .param {
     display: grid;

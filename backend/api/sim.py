@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from backend.core import storage
 from backend.sim import historical, montecarlo, scenario as scenario_sim
+from backend.sim.models import ModelChoice
 from backend.sim.selection import resolve
 
 router = APIRouter(prefix="/api/sim", tags=["sim"])
@@ -55,6 +56,7 @@ class MonteCarloRequest(BaseModel):
     n_paths: int = Field(default=5000, ge=100, le=20000)
     history_window_years: int = Field(default=5, ge=1, le=20)
     seed: Optional[int] = None
+    models: Optional[ModelChoice] = None
 
 
 class ScenarioConfigInput(BaseModel):
@@ -74,8 +76,9 @@ class CombinedRequest(MonteCarloRequest):
 
     - shocks: Initiale Schocks pro stock_id (V_0-Multiplikator) - leer = kein Schock
     - scenarios: Liste von Szenario-Configs (zeitvariable Drift) - leer = keine
-    - analyst_weight: 0..1 - blendet μ_historisch mit μ_aus-Analyst-Wachstum;
-                     0 = ignore Analyst, 1 = reiner Analystwert pro Aktie
+    - analyst_weight: 0..1 - Legacy-Eingang. Wenn ``models`` nicht gesetzt, wird daraus
+                     ``ModelChoice(drift="analyst_blend", analyst_weight=…)`` gebaut.
+                     Wenn ``models`` gesetzt ist, hat ``models`` Vorrang.
     """
     shocks: Dict[str, float] = Field(default_factory=dict)
     scenarios: list[ScenarioConfigInput] = Field(default_factory=list)
@@ -115,14 +118,23 @@ def sim_montecarlo(req: MonteCarloRequest) -> dict:
 
     holdings = resolve(req.selection.model_dump(), portfolio, stocks_doc)
     horizon_days = req.horizon_years * 252
+
+    # Wenn das Modell analyst[_blend] braucht, Analyst-Wachstum aus stocks.json sammeln.
+    analyst_growth = _collect_analyst_growth(stocks_doc, holdings, req.models)
+
     result = montecarlo.compute(
         holdings,
         horizon_days=horizon_days,
         n_paths=req.n_paths,
         history_window_years=req.history_window_years,
         seed=req.seed,
+        analyst_growth=analyst_growth,
+        models=req.models,
     )
-    return _serialize_mc(result, req)
+    out = _serialize_mc(result, req)
+    if req.models is not None:
+        out["models"] = req.models.model_dump()
+    return out
 
 
 @router.post("/scenario")
@@ -189,15 +201,9 @@ def sim_combined(req: CombinedRequest) -> dict:
             horizon_days=horizon_days,
         )
 
-    # Analyst-Wachstum pro Stock aus stocks.json (Mittelwert der growth_pct)
-    analyst_growth: dict[str, float] = {}
-    if req.analyst_weight > 0:
-        meta = _index_estimates(stocks_doc)
-        for h in holdings:
-            estimates = meta.get(h.stock_id, [])
-            if estimates:
-                avg = sum(e["growth_pct"] for e in estimates) / len(estimates)
-                analyst_growth[h.stock_id] = avg
+    # Analyst-Wachstum: wird gebraucht, wenn (a) explizites models analyst/analyst_blend
+    # verlangt oder (b) Legacy: analyst_weight > 0 ohne explizites models.
+    analyst_growth = _collect_analyst_growth(stocks_doc, holdings, req.models, req.analyst_weight)
 
     result = montecarlo.compute(
         holdings,
@@ -209,12 +215,15 @@ def sim_combined(req: CombinedRequest) -> dict:
         extra_drift_per_day=drift,
         analyst_growth=analyst_growth,
         analyst_weight=req.analyst_weight,
+        models=req.models,
     )
     out = _serialize_mc(result, req)
     out["shocks"] = req.shocks
     out["scenarios"] = [c.model_dump() for c in req.scenarios]
     out["analyst_weight"] = req.analyst_weight
     out["analyst_growth_used"] = analyst_growth
+    if req.models is not None:
+        out["models"] = req.models.model_dump()
     return out
 
 
@@ -229,4 +238,33 @@ def _index_estimates(stocks_doc: dict) -> dict[str, list[dict]]:
                 walk(n.get("children", []))
 
     walk(stocks_doc.get("tree", []))
+    return out
+
+
+def _collect_analyst_growth(
+    stocks_doc: dict,
+    holdings: list,
+    models: Optional[ModelChoice],
+    legacy_analyst_weight: float = 0.0,
+) -> dict[str, float]:
+    """Sammelt Ø-Wachstum pro stock_id, wenn das gewählte Modell es braucht.
+
+    Wird gebraucht bei drift ∈ {analyst, analyst_blend}, oder als Legacy-Fallback
+    wenn ``models`` None ist und ``analyst_weight`` > 0.
+    """
+    needs_analyst = False
+    if models is not None and models.drift in ("analyst", "analyst_blend"):
+        needs_analyst = True
+    elif models is None and legacy_analyst_weight > 0:
+        needs_analyst = True
+
+    if not needs_analyst:
+        return {}
+
+    meta = _index_estimates(stocks_doc)
+    out: dict[str, float] = {}
+    for h in holdings:
+        estimates = meta.get(h.stock_id, [])
+        if estimates:
+            out[h.stock_id] = sum(e["growth_pct"] for e in estimates) / len(estimates)
     return out

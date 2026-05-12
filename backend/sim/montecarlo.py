@@ -2,18 +2,20 @@
 
 Daten: Wir nehmen die historische EUR-Wert-Zeitreihe pro Holding
 (= qty * Native-Kurs / FX_today...t für jeden Tag, siehe historical.fetch_eur_series_per_holding).
-Daraus berechnen wir log-Tagesrenditen, schätzen μ (Mittel) und Σ (Kovarianz)
-und simulieren mit Cholesky-Zerlegung von Σ korrelierte Forward-Pfade:
+Daraus berechnen wir log-Tagesrenditen, schätzen die Korrelationsstruktur (Σ → Cholesky L)
+und simulieren mit korrelierten Schocks:
 
-    log V(t+1) - log V(t)  =  μ + L · Z(t),   Z ~ N(0, I)
+    log V(t+1) - log V(t)  =  μ + shock(t) · vol_scale(t)
 
-Memory-Budget: float32 für alle großen Arrays. Wir limitieren paths * horizon * n_assets
-auf ein Maximum, damit die Anwendung nicht den RAM sprengt.
+Die drei Achsen (μ-Drift, Schock-Verteilung, Volatilität) sind über ``ModelChoice``
+auswählbar — siehe ``backend/sim/models/``. Defaults reproduzieren das ursprüngliche
+GBM-Verhalten (historische μ, Normal-Schocks, konstante Vol).
+
+Memory-Budget: float32 für alle großen Arrays. paths * horizon_days * n_assets ≤ MAX_CELLS.
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from datetime import date
 from typing import Iterable, Optional
@@ -23,6 +25,7 @@ import pandas as pd
 
 from backend.sim.selection import ResolvedHolding
 from backend.sim import historical
+from backend.sim.models import ModelChoice, drift, distribution, volatility
 
 MAX_CELLS = 50_000_000  # paths * horizon_days * n_assets — gibt ~200 MB bei float32
 MIN_HISTORY_DAYS = 30   # weniger Daten → keine sinnvolle μ/σ-Schätzung
@@ -68,24 +71,30 @@ def compute(
     extra_drift_per_day: Optional[dict[str, list[float]]] = None,
     analyst_growth: Optional[dict[str, float]] = None,
     analyst_weight: float = 0.0,
+    models: Optional[ModelChoice] = None,
 ) -> MonteCarloResult:
     """Forward-Monte-Carlo.
 
     Args:
-        initial_shocks: optionaler dict[stock_id, pct]. V_0' = V_0 * (1 + pct/100).
+        initial_shocks: optionaler dict[stock_id, pct]. V₀' = V₀ * (1 + pct/100).
         extra_drift_per_day: optionaler dict[stock_id, list[float] der Länge horizon_days].
-            Wert ist die ZUSÄTZLICHE log-Rendite, die auf den μ-Drift addiert wird.
-            Dient für Szenarien, die sich über eine Zeitspanne entfalten.
-        analyst_growth: optionaler dict[stock_id, annual_growth_pct]. Wird blended mit
-            historischem μ pro Aktie:
-                μ_used = (1 - w) * μ_historisch + w * μ_analyst (täglich, log)
-            σ und Σ bleiben aus Historie (Vola/Korrelationen ändern sich kaum
-            durch reine Wachstumserwartungen).
-        analyst_weight: Blend-Gewicht 0..1.
+            Zusätzliche log-Rendite, die auf μ addiert wird (Szenarien).
+        analyst_growth: optionaler dict[stock_id, annual_growth_pct].
+        analyst_weight: 0..1. Legacy-Eingang — wenn ``models`` None ist, wird daraus
+            ``ModelChoice(drift="analyst_blend", analyst_weight=…)`` gebaut.
+        models: explizite ``ModelChoice`` (Drift / Distribution / Volatility + Parameter).
+            Hat Vorrang vor ``analyst_weight``.
     """
     holdings = list(holdings)
     if not holdings:
         return _empty(horizon_days, n_paths, tickers_used=[], missing=[], error="Keine Holdings.")
+
+    # Legacy-Mapping: analyst_weight im Body → ModelChoice
+    if models is None:
+        if analyst_weight and analyst_weight > 0:
+            models = ModelChoice(drift="analyst_blend", analyst_weight=float(analyst_weight))
+        else:
+            models = ModelChoice()
 
     df, tickers_used, missing = historical.fetch_eur_series_per_holding(holdings, history_window_years)
     if df.empty:
@@ -105,58 +114,51 @@ def compute(
                       error=f"Zu groß: {n_paths} Pfade × {horizon_days} Tage × {n_assets} Assets "
                             f"= {cells:,} Zellen (max {MAX_CELLS:,}).")
 
-    mu = log_returns.mean().to_numpy().astype(np.float32)         # (n,)
-
-    # Analyst-Blend: μ pro Aktie blenden, sofern Analystwert vorhanden und weight > 0
-    if analyst_growth and analyst_weight > 0:
-        w = max(0.0, min(1.0, analyst_weight))
-        stock_ids = list(df.columns)
-        for col_idx, sid in enumerate(stock_ids):
-            annual_pct = analyst_growth.get(sid)
-            if annual_pct is None:
-                continue
-            # Schutz vor unsinnigen Werten (≤ -100% p.a. = totale Auslöschung)
-            factor_annual = max(1e-6, 1.0 + annual_pct / 100.0)
-            analyst_mu_daily = math.log(factor_annual) / 252.0
-            mu[col_idx] = (1 - w) * float(mu[col_idx]) + w * np.float32(analyst_mu_daily)
+    # --- Modell-Komponenten ---
+    try:
+        mu = drift.compute_mu(log_returns, models, analyst_growth)
+    except ValueError as e:
+        return _empty(horizon_days, n_paths, tickers_used=tickers_used, missing=missing, error=str(e))
 
     cov = np.cov(log_returns.to_numpy().T).astype(np.float32)
     if cov.ndim == 0:                                              # 1 Asset → cov ist Skalar
         cov = np.array([[float(cov)]], dtype=np.float32)
-
-    # Kleines Jitter auf der Diagonalen → numerische Stabilität für Cholesky
     L = _safe_cholesky(cov)
 
     V0 = df.iloc[-1].to_numpy().astype(np.float32)                # (n,)
-
     if initial_shocks:
-        # Spaltenreihenfolge in df == stock_id-Reihenfolge
         stock_ids = list(df.columns)
         for i, sid in enumerate(stock_ids):
             pct = initial_shocks.get(sid)
             if pct is not None:
-                factor = max(1e-6, 1.0 + pct / 100.0)  # vor 0 schützen (log)
+                factor = max(1e-6, 1.0 + pct / 100.0)              # vor 0 schützen (log)
                 V0[i] = V0[i] * factor
 
     log_V0 = np.log(V0)
 
     rng = np.random.default_rng(seed)
-    Z = rng.standard_normal((n_paths, horizon_days, n_assets)).astype(np.float32)
-    # korrelierte Inkremente: Z @ L.T (jeder Sample-Vektor Z@L.T ~ N(0, Σ))
-    dlog = mu[None, None, :] + Z @ L.T                            # (paths, days, n)
+    try:
+        shocks = distribution.generate_correlated_shocks(
+            rng, n_paths, horizon_days, log_returns, L, models,
+        )
+        vol_scale = volatility.compute_vol_scale(log_returns, horizon_days, models)
+    except ValueError as e:
+        return _empty(horizon_days, n_paths, tickers_used=tickers_used, missing=missing, error=str(e))
+
+    # shocks: (paths, days, n); vol_scale: (days, n) — broadcast über paths
+    dlog = mu[None, None, :] + shocks * vol_scale[None, :, :]
 
     if extra_drift_per_day:
-        # Bauen einer (horizon_days, n_assets)-Matrix aus dem dict
         stock_ids = list(df.columns)
         extra = np.zeros((horizon_days, n_assets), dtype=np.float32)
         for col_idx, sid in enumerate(stock_ids):
             schedule = extra_drift_per_day.get(sid)
             if not schedule:
                 continue
-            # Padding oder Truncation auf horizon_days
             arr = np.asarray(schedule[:horizon_days], dtype=np.float32)
             extra[: len(arr), col_idx] = arr
         dlog = dlog + extra[None, :, :]
+
     log_V = log_V0[None, None, :] + dlog.cumsum(axis=1)
     V = np.exp(log_V)                                              # (paths, days, n)
 

@@ -138,12 +138,56 @@ export interface HistoricalResponse {
   window_years: number;
 }
 
+export type DriftMode = "historical" | "analyst" | "analyst_blend" | "capm" | "zero";
+export type DistributionMode = "normal" | "student_t" | "bootstrap";
+export type VolatilityMode = "constant" | "ewma";
+
+export interface ModelChoice {
+  drift: DriftMode;
+  distribution: DistributionMode;
+  volatility: VolatilityMode;
+  analyst_weight: number;            // 0..1, für analyst_blend
+  capm_rf: number;                   // p.a. (0.02 = 2 %)
+  capm_market_return: number;        // p.a. (0.07 = 7 %)
+  capm_market_tickers: Record<string, string>;  // currency → ticker
+  student_t_df: number;              // ν, > 2
+  bootstrap_block_size: number;      // Handelstage
+  ewma_lambda: number;               // 0.5..1.0 exklusiv, default 0.94
+}
+
+export const DEFAULT_MODEL_CHOICE: ModelChoice = {
+  drift: "historical",
+  distribution: "normal",
+  volatility: "constant",
+  analyst_weight: 0.5,
+  capm_rf: 0.02,
+  capm_market_return: 0.07,
+  capm_market_tickers: {
+    USD: "^GSPC",
+    EUR: "^STOXX50E",
+    GBP: "^FTSE",
+    CHF: "^SSMI",
+    JPY: "^N225",
+    CAD: "^GSPTSE",
+    AUD: "^AXJO",
+  },
+  student_t_df: 5.0,
+  bootstrap_block_size: 5,
+  ewma_lambda: 0.94,
+};
+
+/** Welche Modi sind in welcher Phase real implementiert. */
+export const IMPLEMENTED_DRIFT: DriftMode[] = ["historical", "analyst", "analyst_blend", "zero"];
+export const IMPLEMENTED_DISTRIBUTION: DistributionMode[] = ["normal"];
+export const IMPLEMENTED_VOLATILITY: VolatilityMode[] = ["constant"];
+
 export interface MonteCarloRequest {
   selection: Selection;
   horizon_years: number;
   n_paths: number;
   history_window_years?: number;
   seed?: number | null;
+  models?: ModelChoice | null;
 }
 
 export interface MonteCarloStats {
@@ -170,6 +214,7 @@ export interface MonteCarloResponse {
   selection: Selection;
   horizon_years: number;
   error: string | null;
+  models?: ModelChoice;
 }
 
 export interface CombinedRequest extends MonteCarloRequest {

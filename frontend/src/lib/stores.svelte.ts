@@ -5,6 +5,7 @@ import type {
   Batch,
   DndItem,
   EstimateIn,
+  FundamentalsEntry,
   GroupIn,
   GroupNode,
   Holding,
@@ -45,6 +46,9 @@ function createStore() {
   let scenarios = $state<Scenario[]>([]);
   /** Stress-Schock pro Batch in Prozent. 0 = unverändert. Nur in-memory (Phase 6 speichert Szenarien). */
   let stressByBatch = $state<Record<string, number>>({});
+  /** Fundamentaldaten pro Ticker (KGV, ROE, …). Nur manuell refresht. */
+  let fundamentals = $state<Record<string, FundamentalsEntry>>({});
+  let refreshingFundamentals = $state(false);
 
   const stockIndex = $derived(buildStockIndex(tree));
 
@@ -52,22 +56,59 @@ function createStore() {
     loading = true;
     error = null;
     try {
-      const [s, p, pr, sc] = await Promise.all([
+      const [s, p, pr, sc, fd] = await Promise.all([
         api.getStocks(),
         api.getPortfolio(),
         api.getPrices(),
         api.getScenarios(),
+        api.getFundamentals(),
       ]);
       tree = s.tree;
       portfolio = p;
       applyPrices(pr);
       scenarios = sc.scenarios;
+      fundamentals = fd.fundamentals;
       rebuildDndFromPortfolio();
     } catch (e) {
       error = (e as Error).message;
     } finally {
       loading = false;
     }
+  }
+
+  async function refreshFundamentals(): Promise<void> {
+    refreshingFundamentals = true;
+    error = null;
+    try {
+      const res = await api.refreshFundamentals();
+      fundamentals = res.fundamentals;
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      refreshingFundamentals = false;
+    }
+  }
+
+  async function refreshFundamentalsOne(stockId: string): Promise<void> {
+    const s = stockIndex.get(stockId);
+    if (!s) return;
+    refreshingFundamentals = true;
+    error = null;
+    try {
+      const r = await api.refreshFundamentalsOne(stockId);
+      fundamentals = { ...fundamentals, [r.ticker]: { ts: r.ts, data: r.data } };
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      refreshingFundamentals = false;
+    }
+  }
+
+  /** Fundamentaldaten-Eintrag für einen stock_id, sucht via Ticker im Cache. */
+  function getFundamentals(stockId: string): FundamentalsEntry | undefined {
+    const s = stockIndex.get(stockId);
+    if (!s) return undefined;
+    return fundamentals[s.ticker];
   }
 
   function applyPrices(pr: PricesResponse) {
@@ -499,6 +540,15 @@ function createStore() {
     deleteScenario,
     applyScenario,
     reloadScenarios,
+    get fundamentals() {
+      return fundamentals;
+    },
+    get refreshingFundamentals() {
+      return refreshingFundamentals;
+    },
+    refreshFundamentals,
+    refreshFundamentalsOne,
+    getFundamentals,
   };
 }
 

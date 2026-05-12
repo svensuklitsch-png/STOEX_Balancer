@@ -49,6 +49,14 @@
     >
       {store.refreshingPrices ? "⟳ lädt…" : "↻ Kurse"}
     </button>
+    <button
+      class="refresh"
+      onclick={() => store.refreshFundamentals()}
+      disabled={store.refreshingFundamentals}
+      title="Fundamentaldaten (KGV, ROE, …) für alle Holdings neu laden — dauert bei vielen Titeln einige Sekunden"
+    >
+      {store.refreshingFundamentals ? "⟳ lädt…" : "↻ Fundamentals"}
+    </button>
     <div class="mobile-tabs" role="tablist" aria-label="Ansicht">
       <button class:active={mobilePane === "lib"} onclick={() => (mobilePane = "lib")}>Bib</button>
       <button class:active={mobilePane === "sim"} onclick={() => (mobilePane = "sim")}>Sim</button>

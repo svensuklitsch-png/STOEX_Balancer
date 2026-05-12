@@ -102,6 +102,35 @@ export interface Quote {
   ts: string;
 }
 
+/** Fundamentaldaten pro Ticker — alle Felder optional/null bei Fehlen. */
+export interface FundamentalsData {
+  kgv_trailing: number | null;
+  kgv_forward: number | null;
+  kbv: number | null;
+  kuv: number | null;
+  roe: number | null;
+  net_margin: number | null;
+  revenue_growth: number | null;
+  earnings_growth: number | null;
+  dividend_yield: number | null;
+  payout_ratio: number | null;
+  market_cap: number | null;
+  recommendation_mean: number | null;
+  target_mean_price: number | null;
+  num_analysts: number | null;
+}
+
+export interface FundamentalsEntry {
+  ts: string;
+  data: FundamentalsData;
+}
+
+export interface FundamentalsResponse {
+  fundamentals: Record<string, FundamentalsEntry>;   // key = ticker
+  refreshed_count?: number;
+  requested_count?: number;
+}
+
 export interface PricesResponse {
   prices: Record<string, Quote>;
   fx: Record<string, number>;

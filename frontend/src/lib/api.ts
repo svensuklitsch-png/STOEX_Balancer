@@ -21,6 +21,8 @@ import type {
   ScenarioIn,
   ScenarioPatch,
   StocksResponse,
+  FundamentalsResponse,
+  FundamentalsEntry,
 } from "../types";
 
 async function jsonOrThrow<T>(res: Response): Promise<T> {
@@ -110,6 +112,15 @@ export const api = {
     const res = await fetch(`/api/stocks/groups/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
   },
+
+  // Fundamentaldaten
+  getFundamentals: () => fetch("/api/fundamentals").then((r) => jsonOrThrow<FundamentalsResponse>(r)),
+  refreshFundamentals: () =>
+    fetch("/api/fundamentals/refresh", { method: "POST" }).then((r) => jsonOrThrow<FundamentalsResponse>(r)),
+  refreshFundamentalsOne: (stockId: string) =>
+    fetch(`/api/fundamentals/refresh/${encodeURIComponent(stockId)}`, { method: "POST" }).then((r) =>
+      jsonOrThrow<{ ticker: string; ts: string; data: FundamentalsEntry["data"] }>(r),
+    ),
 
   // Szenarien
   getScenarios: () => fetch("/api/scenarios").then((r) => jsonOrThrow<{ scenarios: Scenario[] }>(r)),

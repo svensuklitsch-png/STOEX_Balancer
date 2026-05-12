@@ -2,6 +2,7 @@
   import { store } from "./lib/stores.svelte";
   import type { DriftMode, StockNode } from "./types";
   import { IMPLEMENTED_DRIFT } from "./types";
+  import FundamentalsView from "./FundamentalsView.svelte";
 
   interface Props {
     stockId: string;
@@ -11,6 +12,7 @@
 
   let stock = $derived<StockNode | undefined>(store.getStock(stockId));
   let avg = $derived(store.averageGrowth(stockId));
+  let fundamentals = $derived(store.getFundamentals(stockId));
 
   let growthDraft = $state("");
   let sourceDraft = $state("");
@@ -110,6 +112,26 @@
               </li>
             {/each}
           </ul>
+        {/if}
+      </section>
+
+      <section class="fundamentals">
+        <div class="fund-head">
+          <h3>Fundamentaldaten</h3>
+          <button
+            class="refresh-btn"
+            type="button"
+            onclick={() => store.refreshFundamentalsOne(stockId)}
+            disabled={store.refreshingFundamentals}
+            title="Diese Aktie jetzt von Yahoo nachladen"
+          >
+            {store.refreshingFundamentals ? "…" : "↻ aktualisieren"}
+          </button>
+        </div>
+        {#if fundamentals}
+          <FundamentalsView data={fundamentals.data} ts={fundamentals.ts} />
+        {:else}
+          <p class="empty">Noch nicht geladen. Klick „↻ aktualisieren" — Yahoo-Daten brauchen ein paar Sekunden.</p>
         {/if}
       </section>
 
@@ -415,6 +437,36 @@
     background: #1c2129;
     padding: 0.15rem 0.5rem;
     border-radius: 999px;
+  }
+  .fundamentals {
+    background: #11141a;
+    padding: 0.6rem 0.75rem;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .fund-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .refresh-btn {
+    background: #1c2129;
+    border: 1px solid #2a2e36;
+    color: #a8b0bb;
+    padding: 0.25rem 0.6rem;
+    border-radius: 4px;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .refresh-btn:hover:not(:disabled) {
+    background: #2a2e36;
+    color: #e6e6e6;
+  }
+  .refresh-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
   @media (max-width: 540px) {
     .row {

@@ -4,6 +4,8 @@
   import { store } from "./lib/stores.svelte";
   import { fmtEur } from "./lib/format";
   import type { Batch, DndItem } from "./types";
+  import FundamentalsView from "./FundamentalsView.svelte";
+  import { aggregateBatch, COMPACT_FIELDS, formatValue, LABEL, colorClassFor } from "./lib/fundamentalsFormat";
 
   interface Props {
     batch: Batch;
@@ -63,6 +65,16 @@
     return h?.quantity ?? 0;
   }
 
+  let fundamentalsOpen = $state(false);
+  const aggregate = $derived(
+    aggregateBatch(
+      batch,
+      store.fundamentals,
+      (sid) => store.getStock(sid)?.ticker,
+      (sid, qty) => store.holdingValueEur(sid, qty),
+    ),
+  );
+
   let stress = $derived(store.stressPct(batch.id));
   function onStressInput(ev: Event) {
     const v = parseFloat((ev.target as HTMLInputElement).value);
@@ -121,6 +133,40 @@
       <button class="reset" onclick={resetStress} title="Stress zurücksetzen">↺</button>
     {/if}
   </div>
+
+  {#if aggregate.holdings_with_cache > 0}
+    <div class="fund-compact">
+      <button
+        type="button"
+        class="fund-toggle"
+        onclick={() => (fundamentalsOpen = !fundamentalsOpen)}
+        aria-expanded={fundamentalsOpen}
+        title="EUR-gewichtete Durchschnittswerte der Holdings"
+      >
+        {fundamentalsOpen ? "▾" : "▸"} Σ
+      </button>
+      {#each COMPACT_FIELDS as f (f)}
+        {@const v = aggregate.data[f] ?? null}
+        {@const cov = aggregate.coverage[f]}
+        <span class="fund-kv" title={LABEL[f]}>
+          <span class="fk">{LABEL[f]}</span>
+          <span class="fv {colorClassFor(f, v)}">{formatValue(f, v)}</span>
+          {#if cov && cov.present < cov.total}
+            <span class="fcov">{cov.present}/{cov.total}</span>
+          {/if}
+        </span>
+      {/each}
+    </div>
+    {#if fundamentalsOpen}
+      <div class="fund-detail">
+        <FundamentalsView data={aggregate.data} coverage={aggregate.coverage} ts={aggregate.oldest_ts} />
+      </div>
+    {/if}
+  {:else if batch.holdings.length > 0}
+    <div class="fund-compact muted">
+      <span>Σ noch keine Fundamentaldaten — „↻ Fundamentals" im Header.</span>
+    </div>
+  {/if}
 
   {#if paletteOpen}
     <div class="palette">
@@ -447,5 +493,59 @@
     padding: 0.5rem;
     margin: 0;
     font-style: italic;
+  }
+  .fund-compact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.8rem;
+    align-items: center;
+    padding: 0.25rem 0.5rem;
+    background: #11141a;
+    border-radius: 5px;
+    font-size: 0.75rem;
+    color: #c8ccd2;
+  }
+  .fund-compact.muted {
+    color: #6b7280;
+    font-style: italic;
+  }
+  .fund-toggle {
+    background: none;
+    border: 1px solid #2a2e36;
+    color: #a8b0bb;
+    padding: 0.05rem 0.4rem;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.75rem;
+  }
+  .fund-toggle:hover {
+    background: #1c2129;
+    color: #e6e6e6;
+  }
+  .fund-kv {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.25rem;
+  }
+  .fk {
+    color: #7a818a;
+  }
+  .fv {
+    color: #e6e6e6;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+  .fv.up { color: #66d9a8; }
+  .fv.down { color: #ff8a8a; }
+  .fcov {
+    color: #6b7280;
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .fund-detail {
+    padding: 0.5rem 0.5rem;
+    background: #0f1115;
+    border: 1px solid #2a2e36;
+    border-radius: 5px;
   }
 </style>

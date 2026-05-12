@@ -8,6 +8,7 @@
   import AddStockModal from "./AddStockModal.svelte";
   import ScenariosModal from "./ScenariosModal.svelte";
   import SimPanel from "./SimPanel.svelte";
+  import QuotesTicker from "./QuotesTicker.svelte";
 
   type Pane = "lib" | "sim" | "work";
   let mobilePane = $state<Pane>("work");
@@ -18,6 +19,7 @@
 </script>
 
 <div class="app">
+  <QuotesTicker />
   <header class="topbar">
     <h1>stoex_balancer</h1>
     <div class="total">

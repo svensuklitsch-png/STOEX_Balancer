@@ -9,6 +9,8 @@ Sicherstellt:
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -124,15 +126,94 @@ def test_drift_zero_flattens_median(client):
     assert drift_zero < drift_hist
 
 
-def test_unimplemented_capm_returns_error(client):
+def test_capm_without_market_data_returns_clear_error(client):
+    """Wenn ``capm_market_tickers`` leer ist, kann kein Markt-Index geladen werden
+    → drift.compute_mu wirft ValueError → klare error-Message statt Crash."""
     res = _mc(client, models={
         "drift": "capm", "distribution": "normal", "volatility": "constant",
         "analyst_weight": 0.5, "capm_rf": 0.02, "capm_market_return": 0.07,
-        "capm_market_tickers": {},
+        "capm_market_tickers": {},  # leer → keine Markt-Reihen fetchbar
         "student_t_df": 5.0, "bootstrap_block_size": 5, "ewma_lambda": 0.94,
     })
     assert res["error"] is not None
-    assert "6e.2" in res["error"]
+    assert "Markt" in res["error"] or "stock_currencies" in res["error"]
+
+
+def test_capm_with_mocked_market_recovers_beta(monkeypatch):
+    """Unit-Test fuer drift.compute_mu mit CAPM: synthetische Daten, β ≈ 1.
+
+    Aktien-Renditen konstruieren wir als r_i = β·r_m + noise. Nach Schaetzung
+    muss μ_capm dann nahe rf + β·(μ_market - rf) sein.
+    """
+    from backend.sim.models import ModelChoice, drift
+
+    rng = np.random.default_rng(0)
+    n_days = 300
+    dates = pd.bdate_range("2024-01-01", periods=n_days)
+    r_m = rng.normal(0.0004, 0.01, size=n_days)
+    r_a = 1.2 * r_m + rng.normal(0, 0.003, size=n_days)   # β_a ≈ 1.2
+    r_b = 0.5 * r_m + rng.normal(0, 0.003, size=n_days)   # β_b ≈ 0.5
+
+    log_returns = pd.DataFrame({"stk_a": r_a, "stk_b": r_b}, index=dates)
+    market_log = {"EUR": pd.Series(r_m, index=dates)}
+    stock_curr = {"stk_a": "EUR", "stk_b": "EUR"}
+
+    choice = ModelChoice(drift="capm", capm_rf=0.02, capm_market_return=0.07)
+    mu = drift.compute_mu(
+        log_returns, choice,
+        stock_currencies=stock_curr, market_log_returns=market_log,
+    )
+    rf_daily = math.log(1.02) / 252.0
+    mkt_daily = math.log(1.07) / 252.0
+    expected_a = rf_daily + 1.2 * (mkt_daily - rf_daily)
+    expected_b = rf_daily + 0.5 * (mkt_daily - rf_daily)
+    # Toleranz: 30 % relativ ist OK bei 300 noisy Tagen
+    assert mu[0] == pytest.approx(expected_a, rel=0.3)
+    assert mu[1] == pytest.approx(expected_b, rel=0.3)
+
+
+def test_capm_per_stock_override_mixes_modes():
+    """Override-Stock = capm, anderer Stock = historical → μ-Vektor mischt."""
+    from backend.sim.models import ModelChoice, drift
+
+    rng = np.random.default_rng(1)
+    n_days = 300
+    dates = pd.bdate_range("2024-01-01", periods=n_days)
+    r_m = rng.normal(0.0004, 0.01, size=n_days)
+    r_a = 1.0 * r_m + rng.normal(0, 0.003, size=n_days)
+    r_b = rng.normal(0.0010, 0.012, size=n_days)  # hist-mu sichtbar > 0
+
+    log_returns = pd.DataFrame({"stk_a": r_a, "stk_b": r_b}, index=dates)
+    market_log = {"EUR": pd.Series(r_m, index=dates)}
+    stock_curr = {"stk_a": "EUR", "stk_b": "EUR"}
+
+    # Global historical, aber stk_a per-Override auf CAPM.
+    choice = ModelChoice(drift="historical", capm_rf=0.02, capm_market_return=0.07)
+    mu = drift.compute_mu(
+        log_returns, choice,
+        stock_currencies=stock_curr, market_log_returns=market_log,
+        stock_overrides={"stk_a": "capm"},
+    )
+    # stk_a: muss capm-μ (β≈1, also ≈ rf + 1·(mkt-rf) ≈ mkt_daily) treffen
+    mkt_daily = math.log(1.07) / 252.0
+    assert mu[0] == pytest.approx(mkt_daily, rel=0.4)
+    # stk_b: muss hist-μ treffen — der ist exakt das Mittel der Sample-Returns r_b.
+    assert mu[1] == pytest.approx(float(r_b.mean()), abs=1e-6)
+
+
+def test_api_returns_stock_overrides_in_response(client):
+    """E2E: model_override in stocks.json → MC-Response listet ihn unter stock_overrides."""
+    doc = storage.read_json("stocks.json", default={"tree": []})
+    # stk_b auf zero-Drift overrider
+    for n in doc["tree"]:
+        for child in n.get("children", []):
+            if child["id"] == "stk_b":
+                child["model_override"] = {"drift": "zero"}
+    storage.write_json("stocks.json", doc)
+
+    res = _mc(client)
+    assert res["error"] is None
+    assert res.get("stock_overrides") == {"stk_b": "zero"}
 
 
 def test_unimplemented_student_t_returns_error(client):

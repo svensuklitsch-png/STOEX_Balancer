@@ -74,6 +74,46 @@ def _fetch_history(tickers: list[str], window_years: int) -> pd.DataFrame:
     return pd.DataFrame(cols).dropna(how="all")
 
 
+def fetch_market_eur_series(
+    currencies: set[str],
+    ticker_map: dict[str, str],
+    window_years: int,
+) -> dict[str, pd.Series]:
+    """Pro Currency eine EUR-Wert-Reihe des Markt-Index (für CAPM-β).
+
+    Wir ziehen den Markt-Index in seiner Native-Currency und rechnen ihn analog
+    zu Holdings in EUR um, damit β zwischen EUR-Asset-Returns und EUR-Markt-Returns
+    geschätzt werden kann (konsistente Basis, kein FX-Mischeffekt).
+    """
+    tickers = sorted({ticker_map.get(c) for c in currencies if ticker_map.get(c)})
+    if not tickers:
+        return {}
+    fx_tickers = sorted({f"EUR{c}=X" for c in currencies if c != "EUR"})
+    history = _fetch_history(tickers + fx_tickers, window_years)
+    if history.empty:
+        return {}
+
+    history = history.sort_index().ffill().bfill()
+    fx_series: dict[str, pd.Series] = {"EUR": pd.Series(1.0, index=history.index)}
+    for ccy in currencies:
+        if ccy == "EUR":
+            continue
+        ft = f"EUR{ccy}=X"
+        if ft in history.columns:
+            fx_series[ccy] = history[ft].replace(0.0, np.nan).ffill().bfill()
+        else:
+            fx_series[ccy] = pd.Series(1.0, index=history.index)
+
+    out: dict[str, pd.Series] = {}
+    for ccy in currencies:
+        ticker = ticker_map.get(ccy)
+        if ticker is None or ticker not in history.columns:
+            continue
+        # Markt-EUR = native_index / fx_native_to_eur
+        out[ccy] = (history[ticker] / fx_series[ccy]).dropna()
+    return out
+
+
 def fetch_eur_series_per_holding(
     holdings: list[ResolvedHolding],
     window_years: int,

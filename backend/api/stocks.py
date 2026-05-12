@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from backend.core import storage, stocks_tree
+from backend.sim.models import ModelOverride
 
 router = APIRouter(prefix="/api/stocks", tags=["stocks"])
 
@@ -40,6 +41,7 @@ class StockPatch(BaseModel):
     currency: Optional[str] = Field(default=None, min_length=3, max_length=3)
     asset_class: Optional[Literal["stock", "etf", "bond", "cash"]] = None
     group_id: Optional[str] = None  # zum Verschieben; "" = Top-Level
+    model_override: Optional[ModelOverride] = None  # None oder {drift: null} = Override entfernen
 
 
 class GroupIn(BaseModel):
@@ -215,6 +217,13 @@ def patch_stock(stock_id: str, body: StockPatch) -> dict:
         stock["currency"] = data["currency"].upper()
     if "asset_class" in data:
         stock["asset_class"] = data["asset_class"]
+    if "model_override" in data:
+        ov = data["model_override"]
+        # ov ist ein dict (durch model_dump) oder None
+        if not ov or not ov.get("drift"):
+            stock.pop("model_override", None)
+        else:
+            stock["model_override"] = {"drift": ov["drift"]}
 
     storage.write_json("stocks.json", doc)
     return stock

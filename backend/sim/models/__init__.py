@@ -12,7 +12,8 @@ Verbunden in montecarlo.compute():
     dlog_t = mu + shocks_t * vol_t
 """
 
-from backend.sim.models.choice import ModelChoice, DEFAULT_MODELS
+from backend.sim.models.choice import ModelChoice, ModelOverride, DEFAULT_MODELS
 from backend.sim.models import drift, distribution, volatility
 
-__all__ = ["ModelChoice", "DEFAULT_MODELS", "drift", "distribution", "volatility"]
+__all__ = ["ModelChoice", "ModelOverride", "DEFAULT_MODELS",
+           "drift", "distribution", "volatility"]

@@ -469,6 +469,14 @@
       {#if cbResult.missing_tickers.length}
         <p class="hint">Ohne Historie: {cbResult.missing_tickers.join(", ")}</p>
       {/if}
+      {#if cbResult.stock_overrides && Object.keys(cbResult.stock_overrides).length}
+        <p class="hint">
+          Aktien-Override: {Object.entries(cbResult.stock_overrides).map(([sid, mode]) => {
+            const s = store.getStock(sid);
+            return `${s?.ticker ?? sid} → ${mode}`;
+          }).join(", ")}
+        </p>
+      {/if}
     {/if}
   {/if}
 
@@ -489,6 +497,14 @@
       </div>
       {#if mcResult.missing_tickers.length}
         <p class="hint">Ohne Historie: {mcResult.missing_tickers.join(", ")}</p>
+      {/if}
+      {#if mcResult.stock_overrides && Object.keys(mcResult.stock_overrides).length}
+        <p class="hint">
+          Aktien-Override: {Object.entries(mcResult.stock_overrides).map(([sid, mode]) => {
+            const s = store.getStock(sid);
+            return `${s?.ticker ?? sid} → ${mode}`;
+          }).join(", ")}
+        </p>
       {/if}
     {/if}
   {/if}

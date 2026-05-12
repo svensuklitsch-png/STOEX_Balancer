@@ -133,6 +133,29 @@ def test_patch_unknown_returns_404(client):
     assert res.status_code == 404
 
 
+def test_patch_sets_and_clears_model_override(client):
+    """Setzen und Loeschen des Drift-Overrides per PATCH (Phase 6e.2)."""
+    # Setzen
+    res = client.patch("/api/stocks/stk_existing", json={"model_override": {"drift": "capm"}})
+    assert res.status_code == 200
+    doc = storage.read_json("stocks.json", default=None)
+    stock = next(s for n in doc["tree"] for s in n.get("children", []) if s["id"] == "stk_existing")
+    assert stock["model_override"] == {"drift": "capm"}
+
+    # Loeschen: drift=null
+    res = client.patch("/api/stocks/stk_existing", json={"model_override": {"drift": None}})
+    assert res.status_code == 200
+    doc = storage.read_json("stocks.json", default=None)
+    stock = next(s for n in doc["tree"] for s in n.get("children", []) if s["id"] == "stk_existing")
+    assert "model_override" not in stock
+
+
+def test_patch_invalid_drift_mode_rejected(client):
+    """Pydantic Literal-Validierung wirft 422 bei unbekanntem Drift-Mode."""
+    res = client.patch("/api/stocks/stk_existing", json={"model_override": {"drift": "bogus"}})
+    assert res.status_code == 422
+
+
 # ---- Stock löschen -----------------------------------------------------------
 
 

@@ -5,7 +5,7 @@ Default = aktueller Status Quo (historical / normal / constant).
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -57,3 +57,14 @@ class ModelChoice(BaseModel):
 
 
 DEFAULT_MODELS = ModelChoice()
+
+
+class ModelOverride(BaseModel):
+    """Pro-Stock-Override fürs Drift-Modell (in stocks.json).
+
+    Nur Drift wird per Stock überschrieben — Distribution/Volatility wären pro Asset
+    konzeptuell schwierig (Korrelationsstruktur). Die Parameter (rf, market_return,
+    analyst_weight) kommen weiterhin aus dem globalen ``ModelChoice``.
+    """
+    drift: Optional[DriftMode] = None
+

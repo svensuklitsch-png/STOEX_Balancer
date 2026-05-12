@@ -97,6 +97,9 @@ def compute(
     holdings_by_batch: dict[str, list[str]],
     history_window_years: int = 5,
     seed: Optional[int] = None,
+    models=None,
+    stock_overrides: Optional[dict[str, str]] = None,
+    analyst_growth: Optional[dict[str, float]] = None,
 ):
     drift = build_drift_schedule(
         holdings=holdings,
@@ -112,4 +115,7 @@ def compute(
         history_window_years=history_window_years,
         seed=seed,
         extra_drift_per_day=drift,
+        models=models,
+        stock_overrides=stock_overrides,
+        analyst_growth=analyst_growth,
     )

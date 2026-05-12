@@ -72,6 +72,7 @@ def compute(
     analyst_growth: Optional[dict[str, float]] = None,
     analyst_weight: float = 0.0,
     models: Optional[ModelChoice] = None,
+    stock_overrides: Optional[dict[str, str]] = None,
 ) -> MonteCarloResult:
     """Forward-Monte-Carlo.
 
@@ -114,9 +115,30 @@ def compute(
                       error=f"Zu groß: {n_paths} Pfade × {horizon_days} Tage × {n_assets} Assets "
                             f"= {cells:,} Zellen (max {MAX_CELLS:,}).")
 
+    # --- Markt-Indizes für CAPM (falls global oder per-Stock-Override CAPM braucht) ---
+    needs_capm = (models.drift == "capm") or any(
+        m == "capm" for m in (stock_overrides or {}).values()
+    )
+    stock_currencies = {h.stock_id: h.currency for h in holdings}
+    market_log_returns: dict[str, pd.Series] = {}
+    if needs_capm:
+        currencies = {h.currency for h in holdings}
+        market_eur = historical.fetch_market_eur_series(
+            currencies, models.capm_market_tickers, history_window_years,
+        )
+        # log-Returns pro Currency, aligned auf den Asset-Index
+        for ccy, series in market_eur.items():
+            mret = np.log(series.replace(0.0, np.nan)).diff().dropna()
+            market_log_returns[ccy] = mret
+
     # --- Modell-Komponenten ---
     try:
-        mu = drift.compute_mu(log_returns, models, analyst_growth)
+        mu = drift.compute_mu(
+            log_returns, models, analyst_growth,
+            stock_currencies=stock_currencies,
+            market_log_returns=market_log_returns,
+            stock_overrides=stock_overrides,
+        )
     except ValueError as e:
         return _empty(horizon_days, n_paths, tickers_used=tickers_used, missing=missing, error=str(e))
 

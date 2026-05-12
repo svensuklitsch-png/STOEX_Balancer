@@ -121,6 +121,7 @@ def sim_montecarlo(req: MonteCarloRequest) -> dict:
 
     # Wenn das Modell analyst[_blend] braucht, Analyst-Wachstum aus stocks.json sammeln.
     analyst_growth = _collect_analyst_growth(stocks_doc, holdings, req.models)
+    stock_overrides = _collect_drift_overrides(stocks_doc, holdings)
 
     result = montecarlo.compute(
         holdings,
@@ -130,10 +131,13 @@ def sim_montecarlo(req: MonteCarloRequest) -> dict:
         seed=req.seed,
         analyst_growth=analyst_growth,
         models=req.models,
+        stock_overrides=stock_overrides,
     )
     out = _serialize_mc(result, req)
     if req.models is not None:
         out["models"] = req.models.model_dump()
+    if stock_overrides:
+        out["stock_overrides"] = stock_overrides
     return out
 
 
@@ -156,6 +160,8 @@ def sim_scenario(req: ScenarioSimRequest) -> dict:
         )
         for c in req.scenarios
     ]
+    stock_overrides = _collect_drift_overrides(stocks_doc, holdings)
+    analyst_growth = _collect_analyst_growth(stocks_doc, holdings, req.models)
     result = scenario_sim.compute(
         holdings=holdings,
         horizon_days=horizon_days,
@@ -165,9 +171,14 @@ def sim_scenario(req: ScenarioSimRequest) -> dict:
         holdings_by_batch=holdings_by_batch,
         history_window_years=req.history_window_years,
         seed=req.seed,
+        models=req.models,
+        stock_overrides=stock_overrides,
+        analyst_growth=analyst_growth,
     )
     out = _serialize_mc(result, req)
     out["scenarios"] = [c.model_dump() for c in req.scenarios]
+    if stock_overrides:
+        out["stock_overrides"] = stock_overrides
     return out
 
 
@@ -204,6 +215,7 @@ def sim_combined(req: CombinedRequest) -> dict:
     # Analyst-Wachstum: wird gebraucht, wenn (a) explizites models analyst/analyst_blend
     # verlangt oder (b) Legacy: analyst_weight > 0 ohne explizites models.
     analyst_growth = _collect_analyst_growth(stocks_doc, holdings, req.models, req.analyst_weight)
+    stock_overrides = _collect_drift_overrides(stocks_doc, holdings)
 
     result = montecarlo.compute(
         holdings,
@@ -216,6 +228,7 @@ def sim_combined(req: CombinedRequest) -> dict:
         analyst_growth=analyst_growth,
         analyst_weight=req.analyst_weight,
         models=req.models,
+        stock_overrides=stock_overrides,
     )
     out = _serialize_mc(result, req)
     out["shocks"] = req.shocks
@@ -224,6 +237,8 @@ def sim_combined(req: CombinedRequest) -> dict:
     out["analyst_growth_used"] = analyst_growth
     if req.models is not None:
         out["models"] = req.models.model_dump()
+    if stock_overrides:
+        out["stock_overrides"] = stock_overrides
     return out
 
 
@@ -241,6 +256,29 @@ def _index_estimates(stocks_doc: dict) -> dict[str, list[dict]]:
     return out
 
 
+def _collect_drift_overrides(stocks_doc: dict, holdings: list) -> dict[str, str]:
+    """Sammelt ``model_override.drift`` pro stock_id aus stocks.json.
+
+    Nur Stocks, die wirklich in den ``holdings`` der Sim drinhaengen, kommen vor —
+    spart Arbeit, wenn nur ein Batch selektiert ist.
+    """
+    held_ids = {h.stock_id for h in holdings}
+    out: dict[str, str] = {}
+
+    def walk(nodes):
+        for n in nodes:
+            if n.get("type") == "stock" and n.get("id") in held_ids:
+                ov = n.get("model_override") or {}
+                drift_mode = ov.get("drift")
+                if drift_mode:
+                    out[n["id"]] = drift_mode
+            elif n.get("type") == "group":
+                walk(n.get("children", []))
+
+    walk(stocks_doc.get("tree", []))
+    return out
+
+
 def _collect_analyst_growth(
     stocks_doc: dict,
     holdings: list,
@@ -249,13 +287,16 @@ def _collect_analyst_growth(
 ) -> dict[str, float]:
     """Sammelt Ø-Wachstum pro stock_id, wenn das gewählte Modell es braucht.
 
-    Wird gebraucht bei drift ∈ {analyst, analyst_blend}, oder als Legacy-Fallback
-    wenn ``models`` None ist und ``analyst_weight`` > 0.
+    Wird gebraucht bei drift ∈ {analyst, analyst_blend} (global ODER per-Stock-Override),
+    oder als Legacy-Fallback wenn ``models`` None ist und ``analyst_weight`` > 0.
     """
+    overrides = _collect_drift_overrides(stocks_doc, holdings)
     needs_analyst = False
     if models is not None and models.drift in ("analyst", "analyst_blend"):
         needs_analyst = True
     elif models is None and legacy_analyst_weight > 0:
+        needs_analyst = True
+    if any(m in ("analyst", "analyst_blend") for m in overrides.values()):
         needs_analyst = True
 
     if not needs_analyst:

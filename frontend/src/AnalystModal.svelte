@@ -1,6 +1,7 @@
 <script lang="ts">
   import { store } from "./lib/stores.svelte";
-  import type { StockNode } from "./types";
+  import type { DriftMode, StockNode } from "./types";
+  import { IMPLEMENTED_DRIFT } from "./types";
 
   interface Props {
     stockId: string;
@@ -15,6 +16,28 @@
   let sourceDraft = $state("");
   let submitting = $state(false);
   let localErr = $state<string | null>(null);
+
+  // --- Drift-Override (Phase 6e.2) ---
+  const DRIFT_LABEL: Record<DriftMode, string> = {
+    historical: "Historisch (Status Quo)",
+    analyst: "Analyst (rein)",
+    analyst_blend: "Analyst-Blend",
+    capm: "CAPM",
+    zero: "Null-Drift",
+  };
+  let overrideSaving = $state(false);
+
+  async function setOverride(mode: DriftMode | null) {
+    overrideSaving = true;
+    localErr = null;
+    try {
+      await store.patchStock(stockId, { model_override: { drift: mode } });
+    } catch (e) {
+      localErr = (e as Error).message;
+    } finally {
+      overrideSaving = false;
+    }
+  }
 
   async function submit(e: Event) {
     e.preventDefault();
@@ -88,6 +111,35 @@
             {/each}
           </ul>
         {/if}
+      </section>
+
+      <section class="override">
+        <h3>Drift-Override (nur für Simulation)</h3>
+        <div class="ov-row">
+          <label>
+            <span>Drift-Modell</span>
+            <select
+              value={stock.model_override?.drift ?? ""}
+              disabled={overrideSaving}
+              onchange={(e) => {
+                const v = (e.target as HTMLSelectElement).value;
+                setOverride(v === "" ? null : (v as DriftMode));
+              }}
+            >
+              <option value="">vererbt (globale Wahl im Sim-Panel)</option>
+              {#each IMPLEMENTED_DRIFT as mode (mode)}
+                <option value={mode}>{DRIFT_LABEL[mode]}</option>
+              {/each}
+            </select>
+          </label>
+          {#if stock.model_override?.drift}
+            <span class="override-active">Aktiv: {DRIFT_LABEL[stock.model_override.drift]}</span>
+          {/if}
+        </div>
+        <p class="hint">
+          Setzt das Drift-Modell speziell für diese Aktie. Parameter (rf, μ_Markt,
+          Analyst-Gewicht) kommen weiterhin aus der globalen Auswahl.
+        </p>
       </section>
 
       <form onsubmit={submit}>
@@ -325,6 +377,44 @@
     color: #ff8a8a;
     font-size: 0.8rem;
     margin: 0.4rem 0 0;
+  }
+  .override {
+    background: #11141a;
+    padding: 0.6rem 0.75rem;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .ov-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .ov-row label {
+    flex: 1;
+    min-width: 14rem;
+  }
+  .ov-row select {
+    background: #0f1115;
+    border: 1px solid #2a2e36;
+    color: #e6e6e6;
+    border-radius: 4px;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.85rem;
+  }
+  .ov-row select:focus {
+    outline: none;
+    border-color: #3b82f6;
+  }
+  .override-active {
+    color: #66d9a8;
+    font-size: 0.78rem;
+    font-weight: 500;
+    background: #1c2129;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
   }
   @media (max-width: 540px) {
     .row {

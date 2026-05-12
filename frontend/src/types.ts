@@ -26,6 +26,7 @@ export interface StockPatch {
   currency?: string;
   asset_class?: AssetClass;
   group_id?: string | null;
+  model_override?: ModelOverride | null;
 }
 
 export interface GroupIn {
@@ -51,6 +52,7 @@ export interface StockNode {
   currency: string;
   asset_class: AssetClass;
   analyst_estimates: AnalystEstimate[];
+  model_override?: ModelOverride;
 }
 
 export interface GroupNode {
@@ -177,9 +179,13 @@ export const DEFAULT_MODEL_CHOICE: ModelChoice = {
 };
 
 /** Welche Modi sind in welcher Phase real implementiert. */
-export const IMPLEMENTED_DRIFT: DriftMode[] = ["historical", "analyst", "analyst_blend", "zero"];
+export const IMPLEMENTED_DRIFT: DriftMode[] = ["historical", "analyst", "analyst_blend", "capm", "zero"];
 export const IMPLEMENTED_DISTRIBUTION: DistributionMode[] = ["normal"];
 export const IMPLEMENTED_VOLATILITY: VolatilityMode[] = ["constant"];
+
+export interface ModelOverride {
+  drift: DriftMode | null;
+}
 
 export interface MonteCarloRequest {
   selection: Selection;
@@ -215,6 +221,7 @@ export interface MonteCarloResponse {
   horizon_years: number;
   error: string | null;
   models?: ModelChoice;
+  stock_overrides?: Record<string, DriftMode>;
 }
 
 export interface CombinedRequest extends MonteCarloRequest {

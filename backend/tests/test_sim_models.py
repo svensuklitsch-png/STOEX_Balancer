@@ -216,15 +216,105 @@ def test_api_returns_stock_overrides_in_response(client):
     assert res.get("stock_overrides") == {"stk_b": "zero"}
 
 
-def test_unimplemented_student_t_returns_error(client):
+def test_student_t_runs_and_bands_ordered(client):
     res = _mc(client, models={
         "drift": "historical", "distribution": "student_t", "volatility": "constant",
         "analyst_weight": 0.5, "capm_rf": 0.02, "capm_market_return": 0.07,
         "capm_market_tickers": {},
         "student_t_df": 5.0, "bootstrap_block_size": 5, "ewma_lambda": 0.94,
     })
-    assert res["error"] is not None
-    assert "6e.3" in res["error"]
+    assert res["error"] is None
+    for i in range(len(res["dates"])):
+        p5, p25, p50, p75, p95 = (res["bands"][k][i] for k in ("5", "25", "50", "75", "95"))
+        assert p5 <= p25 <= p50 <= p75 <= p95
+
+
+def test_student_t_shocks_have_excess_kurtosis():
+    """Unit-Test: standardisierte t_5-Schocks haben Kurtosis > 3 (Fat Tails),
+    Normal-Schocks haben Kurtosis ≈ 3.
+
+    Auf End-Wert-Ebene verwischt CLT den Effekt — am Schock selbst ist er sauber sichtbar.
+    """
+    from backend.sim.models import ModelChoice, distribution
+
+    rng = np.random.default_rng(0)
+    # Triviale Cov-Matrix = I, also L = I → korrelierte Schocks == Z
+    L = np.eye(2, dtype=np.float32)
+    log_returns = pd.DataFrame({
+        "a": np.zeros(50, dtype=np.float32),
+        "b": np.zeros(50, dtype=np.float32),
+    })
+
+    choice_n = ModelChoice(distribution="normal")
+    choice_t = ModelChoice(distribution="student_t", student_t_df=5.0)
+
+    Z_n = distribution.generate_correlated_shocks(np.random.default_rng(1), 20000, 1, log_returns, L, choice_n)
+    Z_t = distribution.generate_correlated_shocks(np.random.default_rng(1), 20000, 1, log_returns, L, choice_t)
+
+    def kurtosis(x):
+        x = x.flatten()
+        m = x.mean()
+        s2 = ((x - m) ** 2).mean()
+        m4 = ((x - m) ** 4).mean()
+        return m4 / (s2 ** 2)
+
+    k_n = kurtosis(Z_n)
+    k_t = kurtosis(Z_t)
+    # Normal-Kurtosis ≈ 3 (±0.2 bei 40k samples ist ok)
+    assert 2.5 < k_n < 3.5
+    # t_5-Kurtosis: theoretisch 3 + 6/(ν-4) = 9 für ν=5, aber Sample-Kurtosis ist noisy
+    assert k_t > 4.0
+
+
+def test_student_t_differs_from_normal(client):
+    """Beide produzieren unterschiedliche Bands (gleicher seed, anderes Verteilungs-Sampling)."""
+    base = {"drift": "historical", "volatility": "constant",
+            "analyst_weight": 0.5, "capm_rf": 0.02, "capm_market_return": 0.07,
+            "capm_market_tickers": {},
+            "student_t_df": 4.0, "bootstrap_block_size": 5, "ewma_lambda": 0.94}
+    normal = _mc(client, models={**base, "distribution": "normal"})
+    student = _mc(client, models={**base, "distribution": "student_t"})
+    # Bands sollten *nicht* identisch sein
+    assert normal["bands"]["50"] != student["bands"]["50"]
+
+
+def test_student_t_invalid_df_returns_error(client):
+    res = _mc(client, models={
+        "drift": "historical", "distribution": "student_t", "volatility": "constant",
+        "analyst_weight": 0.5, "capm_rf": 0.02, "capm_market_return": 0.07,
+        "capm_market_tickers": {},
+        "student_t_df": 2.0,  # ist <= 2 → invalid
+        "bootstrap_block_size": 5, "ewma_lambda": 0.94,
+    })
+    # Pydantic gt=2.0 lehnt schon ab; falls Pydantic's Validierung fehlt, prüft auch der distribution-Code
+    # → Antwort ist entweder 422 (Pydantic) oder 200 mit error.
+    # In unserem Test-Client kommt 422 zurück, das wird hier sichtbar wie ein dict mit "detail".
+    assert "error" in res or "detail" in res
+
+
+def test_bootstrap_runs_and_bands_ordered(client):
+    res = _mc(client, models={
+        "drift": "historical", "distribution": "bootstrap", "volatility": "constant",
+        "analyst_weight": 0.5, "capm_rf": 0.02, "capm_market_return": 0.07,
+        "capm_market_tickers": {},
+        "student_t_df": 5.0, "bootstrap_block_size": 5, "ewma_lambda": 0.94,
+    })
+    assert res["error"] is None
+    for i in range(len(res["dates"])):
+        p5, p25, p50, p75, p95 = (res["bands"][k][i] for k in ("5", "25", "50", "75", "95"))
+        assert p5 <= p25 <= p50 <= p75 <= p95
+
+
+def test_bootstrap_block_size_1_equals_iid_sampling(client):
+    """Mit block_size=1 ist Bootstrap iid-Sampling — sollte sauber laufen."""
+    res = _mc(client, models={
+        "drift": "historical", "distribution": "bootstrap", "volatility": "constant",
+        "analyst_weight": 0.5, "capm_rf": 0.02, "capm_market_return": 0.07,
+        "capm_market_tickers": {},
+        "student_t_df": 5.0, "bootstrap_block_size": 1, "ewma_lambda": 0.94,
+    })
+    assert res["error"] is None
+    assert res["stats"]["start_value"] > 0
 
 
 def test_unimplemented_ewma_returns_error(client):

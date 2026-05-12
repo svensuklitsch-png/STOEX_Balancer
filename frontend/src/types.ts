@@ -181,7 +181,7 @@ export const DEFAULT_MODEL_CHOICE: ModelChoice = {
 /** Welche Modi sind in welcher Phase real implementiert. */
 export const IMPLEMENTED_DRIFT: DriftMode[] = ["historical", "analyst", "analyst_blend", "capm", "zero"];
 export const IMPLEMENTED_DISTRIBUTION: DistributionMode[] = ["normal", "student_t", "bootstrap"];
-export const IMPLEMENTED_VOLATILITY: VolatilityMode[] = ["constant"];
+export const IMPLEMENTED_VOLATILITY: VolatilityMode[] = ["constant", "ewma"];
 
 export interface ModelOverride {
   drift: DriftMode | null;

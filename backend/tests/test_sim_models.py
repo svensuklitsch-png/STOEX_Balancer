@@ -317,12 +317,60 @@ def test_bootstrap_block_size_1_equals_iid_sampling(client):
     assert res["stats"]["start_value"] > 0
 
 
-def test_unimplemented_ewma_returns_error(client):
+def test_ewma_runs_and_bands_ordered(client):
     res = _mc(client, models={
         "drift": "historical", "distribution": "normal", "volatility": "ewma",
         "analyst_weight": 0.5, "capm_rf": 0.02, "capm_market_return": 0.07,
         "capm_market_tickers": {},
         "student_t_df": 5.0, "bootstrap_block_size": 5, "ewma_lambda": 0.94,
     })
-    assert res["error"] is not None
-    assert "6e.4" in res["error"]
+    assert res["error"] is None
+    for i in range(len(res["dates"])):
+        p5, p25, p50, p75, p95 = (res["bands"][k][i] for k in ("5", "25", "50", "75", "95"))
+        assert p5 <= p25 <= p50 <= p75 <= p95
+
+
+def test_ewma_scale_higher_when_recent_vol_higher():
+    """Unit: 50 Tage σ=0.01 dann 50 Tage σ=0.03 → letztes σ_ewma > σ_hist → scale > 1."""
+    from backend.sim.models import ModelChoice, volatility
+
+    rng = np.random.default_rng(0)
+    # 100 Tage Historie: erste Hälfte ruhig, zweite Hälfte turbulent
+    r1 = rng.normal(0, 0.01, size=50)
+    r2 = rng.normal(0, 0.03, size=50)
+    series = np.concatenate([r1, r2])
+    df = pd.DataFrame({"a": series})
+
+    choice = ModelChoice(volatility="ewma", ewma_lambda=0.94)
+    scale = volatility.compute_vol_scale(df, horizon_days=5, choice=choice)
+    assert scale.shape == (5, 1)
+    # Skalierung sollte deutlich > 1 sein (jüngste Vol hoch)
+    assert scale[0, 0] > 1.2
+
+
+def test_ewma_scale_lower_when_recent_vol_lower():
+    """Unit: 50 Tage σ=0.03 dann 50 Tage σ=0.01 → letztes σ_ewma < σ_hist → scale < 1."""
+    from backend.sim.models import ModelChoice, volatility
+
+    rng = np.random.default_rng(1)
+    r1 = rng.normal(0, 0.03, size=50)
+    r2 = rng.normal(0, 0.01, size=50)
+    series = np.concatenate([r1, r2])
+    df = pd.DataFrame({"a": series})
+
+    choice = ModelChoice(volatility="ewma", ewma_lambda=0.94)
+    scale = volatility.compute_vol_scale(df, horizon_days=5, choice=choice)
+    assert scale[0, 0] < 0.8
+
+
+def test_ewma_too_little_history_returns_error(client):
+    """Test mit verfügbarem 100-Tage-Fixture läuft schon → wir bauen eine Mini-Historie."""
+    # Schreibe nur 10 Tage Historie via monkeypatch — geht über den isolated_data fixture nicht
+    # so leicht; daher testen wir den Volatility-Modul direkt.
+    from backend.sim.models import ModelChoice, volatility
+
+    rng = np.random.default_rng(2)
+    df = pd.DataFrame({"a": rng.normal(0, 0.01, size=10)})
+    choice = ModelChoice(volatility="ewma")
+    with pytest.raises(ValueError, match="EWMA braucht"):
+        volatility.compute_vol_scale(df, horizon_days=5, choice=choice)

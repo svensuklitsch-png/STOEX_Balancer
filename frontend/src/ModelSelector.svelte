@@ -108,10 +108,11 @@
     {
       value: "ewma",
       label: "EWMA",
-      tip: "Vol reagiert auf jüngste Tage (λ=0.94, RiskMetrics). Kommt in Phase 6e.4.",
+      tip: "Vol reagiert auf jüngste Tage (RiskMetrics, λ=0.94).",
       description:
-        "Exponentially-Weighted Moving Average der Vol (λ=0.94 nach RiskMetrics). Jüngste Tage zählen " +
-        "stärker — Vol reagiert auf aktuelle Marktphase. Kommt in Phase 6e.4.",
+        "Exponentially-Weighted Moving Average der Volatilität. σ²_t = λ·σ²_{t-1} + (1−λ)·r²_{t-1} rekursiv " +
+        "aus der Historie. Die heute aktuelle EWMA-Vol wird gegen die langjährige Vol skaliert — bei aktuell " +
+        "ruhigem Markt simulieren wir mit niedrigerer Vol, bei Krise mit höherer.",
     },
   ];
 

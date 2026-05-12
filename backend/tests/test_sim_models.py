@@ -305,6 +305,56 @@ def test_bootstrap_runs_and_bands_ordered(client):
         assert p5 <= p25 <= p50 <= p75 <= p95
 
 
+def test_multi_slot_pool_returns_slot_medians(client):
+    """Multi-Slot: zwei Modelle parallel — Response enthaelt slot_median_paths / ends."""
+    base_choice = {
+        "drift": "historical", "distribution": "normal", "volatility": "constant",
+        "analyst_weight": 0.5, "capm_rf": 0.02, "capm_market_return": 0.07,
+        "capm_market_tickers": {},
+        "student_t_df": 5.0, "bootstrap_block_size": 5, "ewma_lambda": 0.94,
+    }
+    slot_zero = {**base_choice, "drift": "zero"}
+    res = _mc(client, model_slots=[base_choice, slot_zero])
+    assert res["error"] is None
+    assert res["n_slots_used"] == 2
+    assert len(res["slot_median_paths"]) == 2
+    assert len(res["slot_median_ends"]) == 2
+    # Pool-Median liegt zwischen Slot-A-Median und Slot-B-Median (bzw. zumindest in deren Range)
+    pool_med = res["stats"]["median_end"]
+    s_a, s_b = res["slot_median_ends"]
+    assert min(s_a, s_b) - 1e-3 <= pool_med <= max(s_a, s_b) + 1e-3
+
+
+def test_multi_slot_pool_median_between_slot_medians(client):
+    """Pool-Median liegt zwischen den Slot-Medianen (Ensemble von zwei deutlich
+    unterschiedlichen Drifts: historical + zero). Pool ≈ Mischverteilung."""
+    base = {
+        "drift": "historical", "distribution": "normal", "volatility": "constant",
+        "analyst_weight": 0.5, "capm_rf": 0.02, "capm_market_return": 0.07,
+        "capm_market_tickers": {},
+        "student_t_df": 5.0, "bootstrap_block_size": 5, "ewma_lambda": 0.94,
+    }
+    pool = _mc(client, n_paths=2000, horizon_years=5,
+               model_slots=[base, {**base, "drift": "zero"}])
+    assert pool["error"] is None
+    s_a, s_b = pool["slot_median_ends"]
+    pool_med = pool["stats"]["median_end"]
+    # Die beiden Drifts trennen deutlich (historical hat positives μ, zero null)
+    assert abs(s_a - s_b) > 100   # in EUR — 5 Jahre Horizont bewegt das stark
+    # Pool-Median liegt zwischen den Slot-Medianen
+    lo, hi = min(s_a, s_b), max(s_a, s_b)
+    assert lo <= pool_med <= hi
+
+
+def test_multi_slot_falls_back_to_single_when_empty(client):
+    """model_slots=[] → wie Single-Slot (mit Defaults)."""
+    base = _mc(client, n_paths=300, model_slots=[])
+    single = _mc(client, n_paths=300)
+    # Beide ohne model_slots-Mode → identisch
+    assert base["stats"]["median_end"] == single["stats"]["median_end"]
+    assert base.get("n_slots_used") is None
+
+
 def test_bootstrap_block_size_1_equals_iid_sampling(client):
     """Mit block_size=1 ist Bootstrap iid-Sampling — sollte sauber laufen."""
     res = _mc(client, models={

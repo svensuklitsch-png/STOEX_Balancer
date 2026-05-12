@@ -43,6 +43,23 @@
   let useModelOverride = $state(false);
   let modelChoice = $state<ModelChoice>({ ...DEFAULT_MODEL_CHOICE });
 
+  // --- Modell-Vergleich (Multi-Slot Pool-Sampling, max 4) ---
+  type Slot = { enabled: boolean; label: string; choice: ModelChoice };
+  let modelMode = $state<"single" | "compare">("single");
+  let modelSlots = $state<Slot[]>([
+    { enabled: true,  label: "Historical", choice: { ...DEFAULT_MODEL_CHOICE, drift: "historical" } },
+    { enabled: true,  label: "CAPM",       choice: { ...DEFAULT_MODEL_CHOICE, drift: "capm" } },
+    { enabled: false, label: "Analyst",    choice: { ...DEFAULT_MODEL_CHOICE, drift: "analyst_blend" } },
+    { enabled: false, label: "Zero-Drift", choice: { ...DEFAULT_MODEL_CHOICE, drift: "zero" } },
+  ]);
+  const SLOT_COLORS = ["#fbbf24", "#f472b6", "#3b82f6", "#06b6d4"];
+  const activeSlots = $derived(modelSlots.filter((s) => s.enabled));
+  const isMultiSlotActive = $derived(
+    useModelOverride && modelMode === "compare" && activeSlots.length > 0,
+  );
+  /** Labels werden zum Sim-Zeitpunkt eingefroren, damit das Result-Chart konsistent bleibt. */
+  let lastRunSlotLabels = $state<string[]>([]);
+
   /** Pro Szenario-ID: angehakt / Skala (%) / Start (Monate ab heute) / Dauer (Monate). */
   type ScConfig = { checked: boolean; scale_pct: number; start_months: number; duration_months: number };
   let scConfigs = $state<Record<string, ScConfig>>({});
@@ -121,16 +138,19 @@
         result = await api.simHistorical({ selection: currentSelection(), window_years: windowYears });
         mcResult = null;
       } else if (simType === "montecarlo") {
+        lastRunSlotLabels = isMultiSlotActive ? activeSlots.map((s) => s.label) : [];
         mcResult = await api.simMonteCarlo({
           selection: currentSelection(),
           horizon_years: horizonYears,
           n_paths: nPaths,
-          models: useModelOverride ? modelChoice : null,
+          models: useModelOverride && modelMode === "single" ? modelChoice : null,
+          model_slots: isMultiSlotActive ? activeSlots.map((s) => s.choice) : null,
         });
         result = null;
         cbResult = null;
         if (mcResult.error) localErr = mcResult.error;
       } else if (simType === "combined") {
+        lastRunSlotLabels = isMultiSlotActive ? activeSlots.map((s) => s.label) : [];
         cbResult = await api.simCombined({
           selection: currentSelection(),
           horizon_years: horizonYears,
@@ -138,7 +158,8 @@
           shocks: cbUseShocks ? activeShocks : {},
           scenarios: cbUseScenarios ? selectedScenarios : [],
           analyst_weight: cbUseAnalysts && !useModelOverride ? cbAnalystWeightPct / 100 : 0,
-          models: useModelOverride ? modelChoice : null,
+          models: useModelOverride && modelMode === "single" ? modelChoice : null,
+          model_slots: isMultiSlotActive ? activeSlots.map((s) => s.choice) : null,
         });
         result = null;
         mcResult = null;
@@ -355,7 +376,40 @@
       </label>
       {#if useModelOverride}
         <div class="cb-body model-body">
-          <ModelSelector bind:choice={modelChoice} />
+          <div class="mode-switch">
+            <button class:active={modelMode === "single"} onclick={() => (modelMode = "single")}
+                    title="Eine ModelChoice für die gesamte Sim.">
+              Single
+            </button>
+            <button class:active={modelMode === "compare"} onclick={() => (modelMode = "compare")}
+                    title="Bis zu 4 ModelChoices parallel — Pool-Sampling über alle aktiven Slots.">
+              Vergleich · {activeSlots.length}/4 Slots aktiv
+            </button>
+          </div>
+
+          {#if modelMode === "single"}
+            <ModelSelector bind:choice={modelChoice} />
+          {:else}
+            <p class="ms-hint">
+              Jeder aktive Slot bekommt {Math.floor(nPaths / Math.max(1, activeSlots.length))} Pfade.
+              Median und Bänder ergeben sich aus dem Pool — Modellunsicherheit kommt damit in die Bänder.
+            </p>
+            <div class="slots">
+              {#each modelSlots as slot, i (i)}
+                <div class="slot-card" class:active={slot.enabled} style:--slot-c={SLOT_COLORS[i]}>
+                  <header>
+                    <input type="checkbox" bind:checked={slot.enabled} />
+                    <input type="text" class="slot-label-input" bind:value={slot.label}
+                           placeholder={`Slot ${i + 1}`} disabled={!slot.enabled} />
+                    <span class="slot-dot" aria-hidden="true"></span>
+                  </header>
+                  {#if slot.enabled}
+                    <ModelSelector bind:choice={slot.choice} />
+                  {/if}
+                </div>
+              {/each}
+            </div>
+          {/if}
         </div>
       {/if}
     </div>
@@ -440,7 +494,24 @@
     {#if cbResult.dates.length === 0}
       <p class="empty">Keine Daten ({cbResult.error ?? "—"}).</p>
     {:else}
-      <ForecastChart dates={cbResult.dates} bands={cbResult.bands} sample_paths={cbResult.sample_paths} />
+      <ForecastChart
+        dates={cbResult.dates}
+        bands={cbResult.bands}
+        sample_paths={cbResult.sample_paths}
+        slot_median_paths={cbResult.slot_median_paths ?? []}
+        slot_labels={lastRunSlotLabels}
+      />
+      {#if cbResult.n_slots_used}
+        <div class="slot-stats">
+          <span class="slot-stats-head">Slot-Mediane (Ende):</span>
+          {#each cbResult.slot_median_ends ?? [] as median, i (i)}
+            <span class="slot-pill" style:--c={SLOT_COLORS[i]}>
+              <span class="slot-pill-dot"></span>
+              {lastRunSlotLabels[i] ?? `Slot ${i + 1}`}: {fmtEur(median)}
+            </span>
+          {/each}
+        </div>
+      {/if}
       <div class="metrics">
         <div class="metric"><span class="m-label">Start nach Schock</span><span class="m-value">{fmtEur(cbResult.stats.start_value)}</span></div>
         <div class="metric"><span class="m-label">P5 Ende</span><span class="m-value down">{fmtEur(cbResult.stats.p5_end)}</span></div>
@@ -484,17 +555,34 @@
     {#if mcResult.dates.length === 0}
       <p class="empty">Keine Daten ({mcResult.error ?? "—"}).</p>
     {:else}
-      <ForecastChart dates={mcResult.dates} bands={mcResult.bands} sample_paths={mcResult.sample_paths} />
+      <ForecastChart
+        dates={mcResult.dates}
+        bands={mcResult.bands}
+        sample_paths={mcResult.sample_paths}
+        slot_median_paths={mcResult.slot_median_paths ?? []}
+        slot_labels={lastRunSlotLabels}
+      />
       <div class="metrics">
         <div class="metric"><span class="m-label">Start (heute)</span><span class="m-value">{fmtEur(mcResult.stats.start_value)}</span></div>
         <div class="metric"><span class="m-label">P5 Ende</span><span class="m-value down">{fmtEur(mcResult.stats.p5_end)}</span></div>
-        <div class="metric"><span class="m-label">Median Ende</span><span class="m-value">{fmtEur(mcResult.stats.median_end)}</span></div>
+        <div class="metric"><span class="m-label">{mcResult.n_slots_used ? "Pool-Median" : "Median Ende"}</span><span class="m-value">{fmtEur(mcResult.stats.median_end)}</span></div>
         <div class="metric"><span class="m-label">P95 Ende</span><span class="m-value up">{fmtEur(mcResult.stats.p95_end)}</span></div>
         <div class="metric"><span class="m-label">Erwartet</span><span class="m-value">{fmtEur(mcResult.stats.expected_end)}</span></div>
         <div class="metric"><span class="m-label">Δ Median</span><span class="m-value {colorClass(mcResult.stats.median_end - mcResult.stats.start_value)}">{pct(((mcResult.stats.median_end / Math.max(1e-9, mcResult.stats.start_value)) - 1) * 100)}</span></div>
         <div class="metric"><span class="m-label">Pfade × Tage</span><span class="m-value">{mcResult.stats.n_paths.toLocaleString("de-DE")} × {mcResult.stats.horizon_days}</span></div>
-        <div class="metric"><span class="m-label">Historie</span><span class="m-value">{mcResult.stats.n_history_days} d</span></div>
+        <div class="metric"><span class="m-label">{mcResult.n_slots_used ? "Slots" : "Historie"}</span><span class="m-value">{mcResult.n_slots_used ? `${mcResult.n_slots_used} × Pool` : `${mcResult.stats.n_history_days} d`}</span></div>
       </div>
+      {#if mcResult.n_slots_used}
+        <div class="slot-stats">
+          <span class="slot-stats-head">Slot-Mediane (Ende):</span>
+          {#each mcResult.slot_median_ends ?? [] as median, i (i)}
+            <span class="slot-pill" style:--c={SLOT_COLORS[i]}>
+              <span class="slot-pill-dot"></span>
+              {lastRunSlotLabels[i] ?? `Slot ${i + 1}`}: {fmtEur(median)}
+            </span>
+          {/each}
+        </div>
+      {/if}
       {#if mcResult.missing_tickers.length}
         <p class="hint">Ohne Historie: {mcResult.missing_tickers.join(", ")}</p>
       {/if}
@@ -875,6 +963,111 @@
   .model-body {
     flex-direction: column;
     align-items: stretch;
+    gap: 0.5rem;
+  }
+  .mode-switch {
+    display: inline-flex;
+    background: #0a0c10;
+    padding: 0.15rem;
+    border-radius: 6px;
+    gap: 0.1rem;
+    align-self: flex-start;
+  }
+  .mode-switch button {
+    background: none;
+    border: none;
+    color: #a8b0bb;
+    padding: 0.25rem 0.7rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .mode-switch button:hover:not(.active) {
+    background: #1c2129;
+    color: #e6e6e6;
+  }
+  .mode-switch button.active {
+    background: #1d4ed8;
+    color: #fff;
+  }
+  .ms-hint {
+    color: #7a818a;
+    font-size: 0.78rem;
+    margin: 0;
+    font-style: italic;
+  }
+  .slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: 0.5rem;
+  }
+  .slot-card {
+    background: #0f1115;
+    border: 1px solid #2a2e36;
+    border-left: 3px solid var(--slot-c);
+    border-radius: 5px;
+    padding: 0.4rem 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    opacity: 0.6;
+  }
+  .slot-card.active {
+    opacity: 1;
+  }
+  .slot-card header {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .slot-label-input {
+    flex: 1;
+    background: #0f1115;
+    border: 1px solid #2a2e36;
+    color: #e6e6e6;
+    border-radius: 3px;
+    padding: 0.2rem 0.4rem;
+    font-size: 0.85rem;
+  }
+  .slot-label-input:focus { outline: none; border-color: var(--slot-c); }
+  .slot-label-input:disabled { color: #6b7280; }
+  .slot-dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--slot-c);
+  }
+  .slot-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+    padding: 0.4rem 0.55rem;
+    background: #11141a;
+    border-radius: 5px;
+    font-size: 0.8rem;
+  }
+  .slot-stats-head {
+    color: #a8b0bb;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .slot-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.1rem 0.55rem;
+    background: #0f1115;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+    color: #e6e6e6;
+  }
+  .slot-pill-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--c);
   }
   .cb-section.dimmed .cb-head {
     color: #6b7280;

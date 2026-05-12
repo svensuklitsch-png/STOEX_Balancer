@@ -254,6 +254,8 @@ export interface MonteCarloRequest {
   history_window_years?: number;
   seed?: number | null;
   models?: ModelChoice | null;
+  /** Multi-Slot-Modus: bis zu 4 ModelChoices parallel → Pool-Sampling. */
+  model_slots?: ModelChoice[] | null;
 }
 
 export interface MonteCarloStats {
@@ -282,12 +284,20 @@ export interface MonteCarloResponse {
   error: string | null;
   models?: ModelChoice;
   stock_overrides?: Record<string, DriftMode>;
+  /** Multi-Slot-Modus: pro Slot ein Pfad der Median-Werte (length = days+1). */
+  slot_median_paths?: number[][];
+  /** Multi-Slot-Modus: pro Slot der End-Median. */
+  slot_median_ends?: number[];
+  n_slots_used?: number;
+  model_slots?: ModelChoice[];
 }
 
 export interface CombinedRequest extends MonteCarloRequest {
   shocks: Record<string, number>;                 // leer = kein Initial-Schock
   scenarios?: ScenarioConfigInput[];              // leer/fehlt = keine Szenarien
   analyst_weight?: number;                        // 0..1, 0 = ignore
+  /** Multi-Slot Pool-Sampling (max 4). Wenn aktiv, hat es Vorrang vor ``models``. */
+  model_slots?: ModelChoice[] | null;
 }
 
 export interface CombinedResponse extends MonteCarloResponse {

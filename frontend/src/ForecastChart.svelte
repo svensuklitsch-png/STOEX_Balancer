@@ -8,8 +8,14 @@
     dates: string[];
     bands: Record<string, number[]>;   // "5","25","50","75","95"
     sample_paths: number[][];
+    /** Multi-Slot: pro Slot ein Pfad der Median-Werte (Overlay-Linien). */
+    slot_median_paths?: number[][];
+    slot_labels?: string[];
   }
-  let { dates, bands, sample_paths }: Props = $props();
+  let { dates, bands, sample_paths, slot_median_paths = [], slot_labels = [] }: Props = $props();
+
+  /** Farben für bis zu 4 Slot-Median-Linien (orange / rosa / blau / cyan). */
+  const SLOT_COLORS = ["#fbbf24", "#f472b6", "#3b82f6", "#06b6d4"];
 
   let containerEl: HTMLDivElement;
   let chartHostEl: HTMLDivElement;
@@ -25,9 +31,10 @@
   function buildData(): number[][] {
     const xs = dates.map((d) => new Date(d + "T00:00:00Z").getTime() / 1000);
     // Reihenfolge der Datenspalten muss zu makeOptions().series passen:
-    // [x, p5, p95, p25, p75, median, ...samples]
+    // [x, p5, p95, p25, p75, median, ...samples, ...slot_medians]
     const data: number[][] = [xs, bands["5"], bands["95"], bands["25"], bands["75"], bands["50"]];
     for (const path of sample_paths) data.push(path);
+    for (const path of slot_median_paths) data.push(path);
     return data;
   }
 
@@ -36,6 +43,16 @@
       label: `Pfad ${i + 1}`,
       stroke: "rgba(102, 217, 168, 0.18)",
       width: 0.8,
+      points: { show: false },
+      value: (_u, v) => fmtEur(v),
+      show: true,
+    }));
+
+    const slotSeries: uPlot.Series[] = slot_median_paths.map((_, i) => ({
+      label: slot_labels[i] || `Slot ${i + 1}`,
+      stroke: SLOT_COLORS[i % SLOT_COLORS.length],
+      width: 1.3,
+      dash: [4, 3],
       points: { show: false },
       value: (_u, v) => fmtEur(v),
       show: true,
@@ -58,15 +75,16 @@
         { label: "P25", stroke: "transparent", points: { show: false }, value: (_u, v) => fmtEur(v) },
         // P75 (upper inner)
         { label: "P75", stroke: "transparent", points: { show: false }, value: (_u, v) => fmtEur(v) },
-        // Median
+        // Pool-Median (dick, grün)
         {
-          label: "Median",
+          label: slot_median_paths.length > 0 ? "Pool-Median" : "Median",
           stroke: "#66d9a8",
           width: 2,
           points: { show: false },
           value: (_u, v) => fmtEur(v),
         },
         ...sampleSeries,
+        ...slotSeries,
       ],
       bands: [
         // Reihenfolge: hi-Index, lo-Index. Außenband leichter, Innenband stärker
@@ -97,7 +115,7 @@
 
   $effect(() => {
     if (chartHostEl) {
-      void dates; void bands; void sample_paths;
+      void dates; void bands; void sample_paths; void slot_median_paths; void slot_labels;
       render();
     }
   });

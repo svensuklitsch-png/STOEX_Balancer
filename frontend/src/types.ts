@@ -104,20 +104,51 @@ export interface Quote {
 
 /** Fundamentaldaten pro Ticker — alle Felder optional/null bei Fehlen. */
 export interface FundamentalsData {
+  // Bewertung
   kgv_trailing: number | null;
   kgv_forward: number | null;
   kbv: number | null;
   kuv: number | null;
+  ev_ebitda: number | null;
+  ev_revenue: number | null;
+  peg: number | null;
+  // Profitabilität
   roe: number | null;
+  roa: number | null;
   net_margin: number | null;
+  operating_margin: number | null;
+  gross_margin: number | null;
+  // Wachstum
   revenue_growth: number | null;
   earnings_growth: number | null;
+  earnings_quarterly_growth: number | null;
+  // Sicherheit
+  debt_to_equity: number | null;
+  current_ratio: number | null;
+  quick_ratio: number | null;
+  beta_yahoo: number | null;
+  // Dividende
   dividend_yield: number | null;
   payout_ratio: number | null;
+  five_year_avg_div_yield: number | null;
+  // Größe
   market_cap: number | null;
+  enterprise_value: number | null;
+  // Analystenkonsens
   recommendation_mean: number | null;
   target_mean_price: number | null;
+  target_low_price: number | null;
+  target_high_price: number | null;
   num_analysts: number | null;
+  // Range
+  fifty_two_week_low: number | null;
+  fifty_two_week_high: number | null;
+  fifty_two_week_change: number | null;
+  current_price: number | null;
+  // Klassifikation (Strings)
+  sector: string | null;
+  industry: string | null;
+  country: string | null;
 }
 
 export interface FundamentalsEntry {

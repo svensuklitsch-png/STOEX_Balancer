@@ -39,16 +39,24 @@
     {#each store.libItems as item (item.id)}
       {@const s = store.getStock(item.stock_id)}
       {@const avg = store.averageGrowth(item.stock_id)}
+      {@const quote = s ? store.prices[s.ticker] : null}
       <div class="card" animate:flip={{ duration: 150 }}>
         {#if s}
           <span class="ticker">{s.ticker}</span>
           <span class="name">{s.name}</span>
+          <span class="price" title={quote ? `Stand: ${quote.ts}` : "Noch kein Kurs — Klick „↻ Kurse“ im Header"}>
+            {#if quote}
+              {quote.price.toFixed(2)} <span class="ccy">{s.currency}</span>
+            {:else}
+              <span class="ccy">{s.currency}</span>
+            {/if}
+          </span>
           {#if avg !== null}
             <span class="avg" class:up={avg >= 0} class:down={avg < 0}>
               {avg >= 0 ? "+" : ""}{avg.toFixed(0)}%
             </span>
           {:else}
-            <span class="ccy">{s.currency}</span>
+            <span></span>
           {/if}
           <button
             type="button"
@@ -73,6 +81,7 @@
         {:else}
           <span class="ticker err">?</span>
           <span class="name">unbekannt: {item.stock_id}</span>
+          <span></span>
           <span></span>
           <span></span>
           <span></span>
@@ -122,7 +131,7 @@
   }
   .card {
     display: grid;
-    grid-template-columns: 5.5rem 1fr 2.6rem 1.4rem 1.4rem;
+    grid-template-columns: 5.5rem 1fr 5rem 2.6rem 1.4rem 1.4rem;
     gap: 0.35rem;
     align-items: center;
     padding: 0.4rem 0.6rem;
@@ -153,8 +162,16 @@
   }
   .ccy {
     color: #7a818a;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
+  }
+  .price {
+    color: #e6e6e6;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
     text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .avg {
     font-size: 0.78rem;

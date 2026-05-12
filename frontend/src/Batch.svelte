@@ -75,6 +75,24 @@
     ),
   );
 
+  /** Ø Analyst-Wachstum über alle Holdings, EUR-gewichtet (aus analyst_estimates). */
+  const avgAnalystGrowth = $derived.by(() => {
+    let sumW = 0;
+    let sumWV = 0;
+    let presentCount = 0;
+    for (const h of batch.holdings) {
+      const g = store.averageGrowth(h.stock_id);
+      if (g === null) continue;
+      const w = store.holdingValueEur(h.stock_id, h.quantity);
+      if (w <= 0) continue;
+      sumW += w;
+      sumWV += w * g;
+      presentCount += 1;
+    }
+    if (sumW === 0) return { value: null as number | null, present: presentCount, total: batch.holdings.length };
+    return { value: sumWV / sumW, present: presentCount, total: batch.holdings.length };
+  });
+
   let stress = $derived(store.stressPct(batch.id));
   function onStressInput(ev: Event) {
     const v = parseFloat((ev.target as HTMLInputElement).value);
@@ -100,6 +118,30 @@
       <button class="name" onclick={startRename} title="Klick zum Umbenennen">{batch.name}</button>
     {/if}
     <span class="count">{items().length}</span>
+    {#if avgAnalystGrowth.value !== null}
+      <span
+        class="analyst-avg"
+        class:up={avgAnalystGrowth.value >= 0}
+        class:down={avgAnalystGrowth.value < 0}
+        title={`Ø Analyst-Wachstum (EUR-gewichtet) über ${avgAnalystGrowth.present}/${avgAnalystGrowth.total} Holdings — aus Schätzungen + Yahoo-Konsens.`}
+      >
+        Ø {avgAnalystGrowth.value >= 0 ? "+" : ""}{avgAnalystGrowth.value.toFixed(1)} %
+        {#if avgAnalystGrowth.present < avgAnalystGrowth.total}
+          <span class="cov-small">{avgAnalystGrowth.present}/{avgAnalystGrowth.total}</span>
+        {/if}
+      </span>
+    {/if}
+    {#if aggregate.data.recommendation_mean !== null && aggregate.data.recommendation_mean !== undefined}
+      {@const rec = aggregate.data.recommendation_mean}
+      <span
+        class="analyst-avg consensus"
+        class:up={rec <= 2.0}
+        class:down={rec >= 3.5}
+        title={`Yahoo-Konsens (1 = Buy, 5 = Sell), EUR-gewichtet über ${aggregate.coverage.recommendation_mean?.present ?? 0}/${aggregate.total_holdings} Holdings.`}
+      >
+        ★ {rec.toFixed(1)}
+      </span>
+    {/if}
     <span class="sum" class:stressed={stress !== 0} title="Summe in EUR (mit Stress)">
       {fmtEur(store.stressedBatchValueEur(batch))}
     </span>
@@ -301,6 +343,24 @@
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     padding: 0 0.3rem;
+  }
+  .analyst-avg {
+    color: #e6e6e6;
+    font-size: 0.78rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    background: #11141a;
+    border-radius: 999px;
+    padding: 0.1rem 0.55rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .analyst-avg.up { color: #66d9a8; }
+  .analyst-avg.down { color: #ff8a8a; }
+  .analyst-avg .cov-small {
+    color: #6b7280;
+    font-size: 0.68rem;
   }
   .sum.stressed {
     color: #fbbf24;

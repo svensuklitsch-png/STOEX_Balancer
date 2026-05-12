@@ -31,25 +31,64 @@ from typing import Iterable, Optional
 from backend.core import storage
 
 
-FIELD_MAP: dict[str, str] = {
+NUMERIC_FIELD_MAP: dict[str, str] = {
     # yfinance-Key → unser Schema-Key
+    # ---- Bewertung ----
     "trailingPE": "kgv_trailing",
     "forwardPE": "kgv_forward",
     "priceToBook": "kbv",
     "priceToSalesTrailing12Months": "kuv",
+    "enterpriseToEbitda": "ev_ebitda",
+    "enterpriseToRevenue": "ev_revenue",
+    "pegRatio": "peg",
+    # ---- Profitabilitaet ----
     "returnOnEquity": "roe",
+    "returnOnAssets": "roa",
     "profitMargins": "net_margin",
+    "operatingMargins": "operating_margin",
+    "grossMargins": "gross_margin",
+    # ---- Wachstum (trailing) ----
     "revenueGrowth": "revenue_growth",
     "earningsGrowth": "earnings_growth",
+    "earningsQuarterlyGrowth": "earnings_quarterly_growth",
+    # ---- Sicherheit / Bilanzqualitaet ----
+    "debtToEquity": "debt_to_equity",
+    "currentRatio": "current_ratio",
+    "quickRatio": "quick_ratio",
+    "beta": "beta_yahoo",
+    # ---- Dividende ----
     "dividendYield": "dividend_yield",
     "payoutRatio": "payout_ratio",
+    "fiveYearAvgDividendYield": "five_year_avg_div_yield",
+    # ---- Groesse ----
     "marketCap": "market_cap",
+    "enterpriseValue": "enterprise_value",
+    # ---- Analystenkonsens ----
     "recommendationMean": "recommendation_mean",
     "targetMeanPrice": "target_mean_price",
+    "targetLowPrice": "target_low_price",
+    "targetHighPrice": "target_high_price",
     "numberOfAnalystOpinions": "num_analysts",
+    # ---- Kurs-Range ----
+    "fiftyTwoWeekLow": "fifty_two_week_low",
+    "fiftyTwoWeekHigh": "fifty_two_week_high",
+    "52WeekChange": "fifty_two_week_change",
+    "currentPrice": "current_price",
 }
 
-OUR_KEYS: list[str] = list(FIELD_MAP.values())
+STRING_FIELD_MAP: dict[str, str] = {
+    # Klassifikation
+    "sector": "sector",
+    "industry": "industry",
+    "country": "country",
+}
+
+# Backwards-Compat: alter Name FIELD_MAP wird noch in Tests benutzt
+FIELD_MAP = NUMERIC_FIELD_MAP
+
+OUR_NUMERIC_KEYS: list[str] = list(NUMERIC_FIELD_MAP.values())
+OUR_STRING_KEYS: list[str] = list(STRING_FIELD_MAP.values())
+OUR_KEYS: list[str] = OUR_NUMERIC_KEYS + OUR_STRING_KEYS
 
 
 @dataclass
@@ -116,18 +155,31 @@ def _fetch_one(ticker: str) -> Optional[dict[str, Optional[float]]]:
     return _map_info(info)
 
 
-def _map_info(info: dict) -> dict[str, Optional[float]]:
-    out: dict[str, Optional[float]] = {k: None for k in OUR_KEYS}
-    for yf_key, our_key in FIELD_MAP.items():
+def _map_info(info: dict) -> dict[str, Optional[float] | Optional[str]]:
+    out: dict[str, Optional[float] | Optional[str]] = {k: None for k in OUR_KEYS}
+    # Numerische Felder
+    for yf_key, our_key in NUMERIC_FIELD_MAP.items():
         v = info.get(yf_key)
         if v is None:
             continue
-        # NaN/Inf abfangen
         if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
             continue
-        # nur Zahlen behalten (yfinance liefert manchmal Strings)
-        if isinstance(v, (int, float)):
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
             out[our_key] = float(v)
+    # String-Felder (Sektor / Industrie / Land)
+    for yf_key, our_key in STRING_FIELD_MAP.items():
+        v = info.get(yf_key)
+        if isinstance(v, str) and v.strip():
+            out[our_key] = v.strip()
+
+    # Yahoo-Quirk: dividendYield kommt mal als Decimal (0.015), mal als Percent (1.5).
+    # Heuristik: Werte > 0.5 sind sicher Prozent → durch 100 teilen. Echte 50 %+
+    # Dividendenrenditen sind nicht realistisch.
+    for k in ("dividend_yield", "five_year_avg_div_yield"):
+        val = out.get(k)
+        if isinstance(val, (int, float)) and val > 0.5:
+            out[k] = float(val) / 100.0
+
     return out
 
 

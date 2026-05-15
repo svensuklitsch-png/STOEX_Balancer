@@ -99,6 +99,10 @@
   {#if store.scenariosModalOpen}
     <ScenariosModal onClose={() => store.closeScenariosModal()} />
   {/if}
+
+  <footer class="app-footer">
+    created by choke1508
+  </footer>
 </div>
 
 <style>
@@ -233,6 +237,15 @@
   .loading {
     color: #7a818a;
     padding: 1rem;
+  }
+  .app-footer {
+    text-align: center;
+    color: #6b7280;
+    font-size: 0.72rem;
+    padding: 0.5rem 0 0.25rem;
+    border-top: 1px solid #1a1d24;
+    margin-top: 0.25rem;
+    letter-spacing: 0.04em;
   }
   /* Default >=1500px: 6 Spalten — InvestorsL | Marktampel | Library | Sim | Workspace | InvestorsR */
   .layout {

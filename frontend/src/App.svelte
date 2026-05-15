@@ -9,6 +9,7 @@
   import ScenariosModal from "./ScenariosModal.svelte";
   import MidPanel from "./MidPanel.svelte";
   import MarketPulse from "./MarketPulse.svelte";
+  import InvestorsColumn from "./InvestorsColumn.svelte";
   import QuotesTicker from "./QuotesTicker.svelte";
 
   type Pane = "pulse" | "lib" | "sim" | "work";
@@ -76,10 +77,12 @@
     <p class="loading">Lade…</p>
   {:else}
     <div class="layout" data-pane={mobilePane}>
+      <div class="pane invl"><InvestorsColumn side="left" /></div>
       <div class="pane pulse"><MarketPulse /></div>
       <div class="pane lib"><Library /></div>
       <div class="pane sim"><MidPanel /></div>
       <div class="pane work"><Workspace /></div>
+      <div class="pane invr"><InvestorsColumn side="right" /></div>
     </div>
   {/if}
 
@@ -229,17 +232,19 @@
     color: #7a818a;
     padding: 1rem;
   }
-  /* Default >=1300px: 4 Spalten — Marktampel | Library | Sim/Dashboard | Batches */
+  /* Default >=1500px: 6 Spalten — InvestorsL | Marktampel | Library | Sim | Workspace | InvestorsR */
   .layout {
     flex: 1;
     display: grid;
     grid-template-columns:
+      72px
       minmax(180px, 220px)
       minmax(220px, 280px)
       minmax(0, 1fr)
-      minmax(320px, 420px);
-    grid-template-areas: "pulse lib sim work";
-    gap: 0.75rem;
+      minmax(320px, 420px)
+      72px;
+    grid-template-areas: "invl pulse lib sim work invr";
+    gap: 0.5rem;
     min-height: 0;
   }
   .pane {
@@ -248,10 +253,26 @@
     min-width: 0;
     overflow-y: auto;
   }
+  .pane.invl { grid-area: invl; }
   .pane.pulse { grid-area: pulse; }
   .pane.lib { grid-area: lib; }
   .pane.sim { grid-area: sim; }
   .pane.work { grid-area: work; }
+  .pane.invr { grid-area: invr; }
+
+  /* 1300–1499px: Investoren-Säulen ausblenden, 4-Spalten-Hauptlayout */
+  @media (max-width: 1499px) {
+    .layout {
+      grid-template-columns:
+        minmax(180px, 220px)
+        minmax(220px, 280px)
+        minmax(0, 1fr)
+        minmax(320px, 420px);
+      grid-template-areas: "pulse lib sim work";
+      gap: 0.75rem;
+    }
+    .pane.invl, .pane.invr { display: none; }
+  }
 
   /* Medium 900–1299px: Marktampel + Library stacked links, Sim + Batches rechts */
   @media (max-width: 1299px) {
@@ -278,7 +299,7 @@
     .pane.pulse { max-height: 240px; }
   }
 
-  /* Schmal: nur ein Pane sichtbar, gesteuert über Tabs */
+  /* Schmal: nur ein Pane sichtbar, gesteuert über Tabs (Investor-Säulen ausgeblendet) */
   @media (max-width: 720px) {
     .mobile-tabs {
       display: inline-flex;
@@ -289,6 +310,7 @@
       grid-template-areas: "main";
     }
     .pane { grid-area: main; display: none; max-height: none; }
+    .pane.invl, .pane.invr { display: none; }
     .layout[data-pane="pulse"] .pane.pulse { display: block; }
     .layout[data-pane="lib"] .pane.lib { display: block; }
     .layout[data-pane="sim"] .pane.sim { display: block; }

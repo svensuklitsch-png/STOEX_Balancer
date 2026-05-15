@@ -57,14 +57,30 @@
     fileInput?.click();
   }
 
+  /** Aus "Kumpel-Portfolio.stoex.json" → "Kumpel-Portfolio". */
+  function defaultNameFromFilename(filename: string): string {
+    return filename
+      .replace(/\.stoex\.json$/i, "")
+      .replace(/\.json$/i, "")
+      .replace(/[_]+/g, " ")
+      .trim();
+  }
+
   async function onFileChosen(e: Event) {
     const f = (e.target as HTMLInputElement).files?.[0];
     if (!f) return;
     try {
       const text = await f.text();
       const data = JSON.parse(text) as PortfolioExport;
+      const suggested = defaultNameFromFilename(f.name);
+      const chosen = window.prompt(
+        "Name für das importierte Portfolio:",
+        suggested || data.portfolio?.name || "Importiert",
+      );
+      if (chosen === null) return; // abgebrochen
+      const finalName = chosen.trim();
       close();
-      await store.importPortfolio(data);
+      await store.importPortfolio(data, finalName);
     } catch (err) {
       alert(`Import fehlgeschlagen: ${(err as Error).message}`);
     } finally {
@@ -72,16 +88,24 @@
     }
   }
 
+  function sanitizeFilename(s: string): string {
+    return s.replace(/[\\/:*?"<>|]/g, "_").trim() || "portfolio";
+  }
+
   async function exportActive() {
-    close();
     try {
       const data = await store.exportPortfolio(activeId);
+      const defaultName = `${sanitizeFilename(data.portfolio.name || "portfolio")}.stoex.json`;
+      const chosen = window.prompt("Dateiname für den Export:", defaultName);
+      if (chosen === null) return;
+      let filename = sanitizeFilename(chosen);
+      if (!/\.json$/i.test(filename)) filename += ".json";
+      close();
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      const safe = (data.portfolio.name || "portfolio").replace(/[^a-z0-9-]+/gi, "_");
-      a.download = `${safe}.stoex.json`;
+      a.download = filename;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {

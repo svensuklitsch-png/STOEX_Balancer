@@ -144,10 +144,10 @@ function createStore() {
     }
   }
 
-  async function importPortfolio(data: PortfolioExport): Promise<void> {
+  async function importPortfolio(data: PortfolioExport, nameOverride?: string): Promise<void> {
     error = null;
     try {
-      const result = await api.importPortfolio(data);
+      const result = await api.importPortfolio(data, nameOverride);
       portfolioIndex = await api.getPortfolios();
       await switchPortfolio(result.id);
     } catch (e) {

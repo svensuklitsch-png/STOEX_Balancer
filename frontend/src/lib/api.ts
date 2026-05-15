@@ -178,10 +178,12 @@ export const api = {
     fetch(`/api/portfolios/${encodeURIComponent(id)}/export`).then((r) =>
       jsonOrThrow<PortfolioExport>(r),
     ),
-  importPortfolio: (data: PortfolioExport) =>
-    fetch("/api/portfolios/import", {
+  importPortfolio: (data: PortfolioExport, nameOverride?: string) => {
+    const q = nameOverride ? `?name=${encodeURIComponent(nameOverride)}` : "";
+    return fetch(`/api/portfolios/import${q}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
-    }).then((r) => jsonOrThrow<ImportResult>(r)),
+    }).then((r) => jsonOrThrow<ImportResult>(r));
+  },
 };

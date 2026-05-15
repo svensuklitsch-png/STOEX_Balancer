@@ -255,9 +255,12 @@ def export_portfolio(pid: str) -> dict:
     }
 
 
-def import_portfolio(data: dict) -> dict:
+def import_portfolio(data: dict, name_override: Optional[str] = None) -> dict:
     """Liest ein Export-JSON, fügt unbekannte Stocks zur Library hinzu und
     erstellt ein neues Portfolio. Mapping erfolgt über den Ticker.
+
+    ``name_override`` (falls truthy) ersetzt den Portfolio-Namen aus dem
+    JSON — z.B. um den Dateinamen statt des eingebetteten Namens zu nehmen.
 
     Returns Meta-Eintrag des neuen Portfolios.
     """
@@ -341,8 +344,9 @@ def import_portfolio(data: dict) -> dict:
             new_holdings.append({**h, "stock_id": mapped})
         new_batches.append({**batch, "holdings": new_holdings})
 
+    override = (name_override or "").strip()
     new_portfolio = {
-        "name": p_in.get("name") or "Importiert",
+        "name": override or p_in.get("name") or "Importiert",
         "display_currency": p_in.get("display_currency") or "EUR",
         "batches": new_batches,
     }

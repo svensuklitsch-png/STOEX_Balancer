@@ -178,6 +178,30 @@ def test_import_with_unknown_tickers_adds_to_library(client):
     assert sid.startswith("stk_")  # neu generiert, nicht "ext_xyz"
 
 
+def test_import_with_name_override(client):
+    """Wenn ?name= gesetzt ist, überschreibt es den Portfolio-Namen aus dem JSON."""
+    client.get("/api/portfolios")
+    export = {
+        "version": 1,
+        "exported_at": "2026-05-15T00:00:00Z",
+        "portfolio": {
+            "name": "Original-Name",
+            "display_currency": "EUR",
+            "batches": [],
+        },
+        "stocks": [],
+    }
+    imp = client.post("/api/portfolios/import?name=Kumpel-Portfolio", json=export).json()
+    assert imp["name"] == "Kumpel-Portfolio"
+    # Aktivieren + auslesen
+    client.post(f"/api/portfolios/{imp['id']}/activate")
+    p = client.get("/api/portfolio").json()
+    assert p["name"] == "Kumpel-Portfolio"
+    # Leerer name → falls auf default (eingebetteten Namen)
+    imp2 = client.post("/api/portfolios/import?name=", json=export).json()
+    assert imp2["name"] == "Original-Name"
+
+
 def test_invalid_id_rejected(client):
     client.get("/api/portfolios")
     r = client.post("/api/portfolios/INVALID-ID-with-UPPER/activate")

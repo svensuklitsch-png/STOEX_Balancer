@@ -6,7 +6,7 @@ Endpoints lesen/schreiben transparent gegen das aktive Portfolio aus dem Index.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Query
 
 from backend.core import portfolios
 
@@ -69,8 +69,11 @@ def export_one(pid: str) -> dict:
 
 
 @router.post("/import")
-def import_one(body: dict = Body(...)) -> dict:
+def import_one(
+    body: dict = Body(...),
+    name: str = Query(default=""),
+) -> dict:
     try:
-        return portfolios.import_portfolio(body)
+        return portfolios.import_portfolio(body, name_override=name)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

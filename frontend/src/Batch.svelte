@@ -5,6 +5,7 @@
   import { fmtEur } from "./lib/format";
   import type { Batch, DndItem } from "./types";
   import FundamentalsView from "./FundamentalsView.svelte";
+  import QuantityInput from "./QuantityInput.svelte";
   import { aggregateBatch, COMPACT_FIELDS, formatValue, LABEL, colorClassFor } from "./lib/fundamentalsFormat";
   import { batchRiskMix, RISK_COLOR } from "./lib/riskClass";
 
@@ -66,9 +67,8 @@
     }
   }
 
-  function onQuantityChange(stockId: string, ev: Event) {
-    const v = parseFloat((ev.target as HTMLInputElement).value);
-    if (!Number.isNaN(v) && v >= 0) store.setHoldingQuantity(batch.id, stockId, v);
+  function onQuantityChange(stockId: string, v: number) {
+    if (v >= 0) store.setHoldingQuantity(batch.id, stockId, v);
   }
 
   function quantityFor(stockId: string): number {
@@ -322,14 +322,9 @@
           </div>
           <div class="row2">
             <span class="ticker">{s.ticker}</span>
-            <input
-              type="number"
-              class="qty"
-              min="0"
-              step="any"
+            <QuantityInput
               value={qty}
-              oninput={(e) => onQuantityChange(item.stock_id, e)}
-              aria-label="Stückzahl"
+              onChange={(v) => onQuantityChange(item.stock_id, v)}
             />
             <span
               class="eur"
@@ -628,21 +623,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     min-width: 0;
-  }
-  .qty {
-    background: #0f1115;
-    border: 1px solid #2a2e36;
-    color: #e6e6e6;
-    border-radius: 3px;
-    padding: 0.15rem 0.35rem;
-    font-size: 0.85rem;
-    width: 100%;
-    text-align: right;
-    font-family: ui-monospace, "SF Mono", Consolas, monospace;
-  }
-  .qty:focus {
-    outline: none;
-    border-color: #3b82f6;
   }
   .eur {
     color: #e6e6e6;

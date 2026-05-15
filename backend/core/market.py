@@ -74,8 +74,15 @@ _BROWSER_UA = (
 )
 
 
-def _http_json(url: str, timeout: float = 8.0) -> dict:
-    req = urllib.request.Request(url, headers={"User-Agent": _BROWSER_UA, "Accept": "application/json"})
+def _http_json(url: str, timeout: float = 8.0, extra_headers: dict | None = None) -> dict:
+    headers = {
+        "User-Agent": _BROWSER_UA,
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (URL fest)
         return json.loads(r.read().decode("utf-8", errors="replace"))
 
@@ -86,8 +93,17 @@ _CNN_FNG_URL = "https://production.dataviz.cnn.io/index/fearandgreed/graphdata"
 
 
 def fetch_cnn_fng() -> dict:
-    """Liefert ``{"value": float|None, "rating": str|None, "ts": iso, "previous_close": float|None}``."""
-    raw = _http_json(_CNN_FNG_URL)
+    """Liefert ``{"value": float|None, "rating": str|None, "ts": iso, "previous_close": float|None}``.
+
+    CNN returnt sonst 418 (anti-bot) wenn Origin/Referer fehlen.
+    """
+    raw = _http_json(
+        _CNN_FNG_URL,
+        extra_headers={
+            "Origin": "https://edition.cnn.com",
+            "Referer": "https://edition.cnn.com/",
+        },
+    )
     payload = raw.get("fear_and_greed") or {}
     score = payload.get("score")
     rating = payload.get("rating")
@@ -162,9 +178,16 @@ def fetch_vix() -> dict:
 
 
 _INDIZES = [
+    # Europa
     ("dax", "^GDAXI", "DAX"),
+    ("atx", "^ATX", "ATX"),
+    ("ftse", "^FTSE", "FTSE 100"),
+    # USA
     ("sp500", "^GSPC", "S&P 500"),
     ("ndx", "^NDX", "Nasdaq 100"),
+    # Asien
+    ("nikkei", "^N225", "Nikkei 225"),
+    ("hsi", "^HSI", "Hang Seng"),
 ]
 
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { store } from "./lib/stores.svelte";
+  import type { IndexEntry, IndexKey } from "./types";
 
   /** F&G-Zonen: [bis, label, farbe]. Klassiker CNN-Skala. */
   const FNG_ZONES: [number, string, string][] = [
@@ -9,6 +10,40 @@
     [75, "Greed", "#84cc16"],
     [100, "Extreme Greed", "#16a34a"],
   ];
+
+  /** Beschreibungstexte für die Tooltips. */
+  const FNG_TIP =
+    "CNN Fear & Greed Index — Stimmungsbarometer für den US-Aktienmarkt.\n" +
+    "Aggregiert aus 7 Komponenten (Momentum, Strength, Breadth, Put/Call Ratio, " +
+    "Junk Bond Demand, Market Volatility, Safe Haven Demand).\n\n" +
+    "0–25 Extreme Fear • 25–45 Fear • 45–55 Neutral • 55–75 Greed • 75–100 Extreme Greed.\n" +
+    "Niedrig = Investoren ängstlich, oft Kaufgelegenheit (contrarian).\n" +
+    "Hoch = Investoren übermütig, oft Vorsicht angebracht.";
+
+  const CRYPTO_FNG_TIP =
+    "Crypto Fear & Greed Index (alternative.me) — Stimmungsindikator für den\n" +
+    "Krypto-Markt (überwiegend Bitcoin-getrieben). Skala wie CNN: 0 = extreme " +
+    "Angst, 100 = extreme Gier.\n\n" +
+    "Komponenten: Volatilität, Volumen, Social-Media-Sentiment, Dominanz, Trends.";
+
+  const VIX_TIP =
+    "VIX — CBOE Volatility Index, oft 'Angst-Index' genannt.\n" +
+    "Misst die vom Markt erwartete Volatilität des S&P 500 über die nächsten 30 Tage,\n" +
+    "abgeleitet aus Optionspreisen.\n\n" +
+    "< 15  ruhig (niedrige erwartete Schwankung)\n" +
+    "15–20 normal\n" +
+    "20–30 erhöhte Nervosität\n" +
+    "> 30  Panik / Krise (z.B. COVID-Crash 2020 spitzte auf ~85)";
+
+  const INDIZES_TIP: Record<IndexKey, string> = {
+    dax: "DAX 40 — Deutschlands Leitindex, 40 größte börsennotierte Unternehmen.",
+    atx: "ATX — Austrian Traded Index, Wien, 20 wichtigste österreichische Titel.",
+    ftse: "FTSE 100 — UK-Leitindex, 100 größte an der London Stock Exchange notierte Unternehmen.",
+    sp500: "S&P 500 — 500 größte US-Unternehmen, breitester US-Markt-Indikator.",
+    ndx: "Nasdaq 100 — 100 größte Nicht-Finanz-Titel an der Nasdaq, tech-lastig.",
+    nikkei: "Nikkei 225 — Japans Leitindex, 225 wichtigste Titel an der Tokyo Stock Exchange.",
+    hsi: "Hang Seng — Hongkongs Leitindex, repräsentiert oft die Stimmung in China/Asien.",
+  };
 
   function zoneOf(v: number | null | undefined): [string, string] {
     if (v === null || v === undefined || !isFinite(v)) return ["—", "#7a818a"];
@@ -68,6 +103,20 @@
   const indizes = $derived(store.marketIndicators?.indizes);
   const asOf = $derived(store.marketIndicators?.as_of);
 
+  /** Geografisch sortierte Reihenfolge: Europa → USA → Asien. */
+  const INDIZES_ORDER: IndexKey[] = ["dax", "atx", "ftse", "sp500", "ndx", "nikkei", "hsi"];
+  const indizesList = $derived<IndexEntry[]>(
+    indizes
+      ? INDIZES_ORDER
+          .map((k) => indizes[k])
+          .filter((e): e is IndexEntry => Boolean(e))
+      : [],
+  );
+  function indexKeyOf(idx: IndexEntry): IndexKey | undefined {
+    if (!indizes) return undefined;
+    return INDIZES_ORDER.find((k) => indizes[k] === idx);
+  }
+
   const fngZone = $derived(zoneOf(fng?.value ?? null));
   const fngPointer = $derived(pointer(fng?.value ?? null));
 
@@ -87,12 +136,12 @@
 
 <aside class="pulse">
   <header>
-    <h2>Marktampel</h2>
+    <h2 title="Marktstimmungs-Indikatoren — auf einen Blick sehen, wie die Investoren-Psychologie und die Volatilität gerade stehen. Nicht für Trading-Entscheidungen, sondern als Kontext, ob deine Portfolio-Bewertung gerade in optimistischem oder pessimistischem Umfeld stattfindet.">Marktampel</h2>
     <button
       class="refresh"
       onclick={refresh}
       disabled={store.refreshingMarket}
-      title="Marktdaten neu laden (CNN F&G, Crypto F&G, VIX, Indizes)"
+      title="Marktdaten neu laden — Cache (15 min) wird umgangen. Holt CNN F&G, Crypto F&G, VIX, und alle Indizes von Yahoo Finance neu."
     >
       {store.refreshingMarket ? "⟳" : "↻"}
     </button>
@@ -102,10 +151,10 @@
     <p class="loading">Lade Marktdaten…</p>
   {:else}
     <!-- CNN Fear & Greed Gauge -->
-    <section class="card gauge-card" class:stale={fng?.stale}>
+    <section class="card gauge-card" class:stale={fng?.stale} title={FNG_TIP}>
       <div class="card-head">
         <span class="card-title">Fear & Greed</span>
-        <span class="card-sub">CNN</span>
+        <span class="card-sub" title="Quelle: CNN — inoffizielle JSON-API von dataviz.cnn.io">CNN ⓘ</span>
       </div>
       <svg viewBox="0 0 200 115" class="gauge" role="img" aria-label="CNN Fear and Greed Gauge">
         <!-- Hintergrund-Bogen -->
@@ -150,10 +199,10 @@
     </section>
 
     <!-- Crypto F&G als Mini-Bar -->
-    <section class="card mini" class:stale={cfng?.stale}>
+    <section class="card mini" class:stale={cfng?.stale} title={CRYPTO_FNG_TIP}>
       <div class="card-head">
         <span class="card-title">Crypto F&G</span>
-        <span class="card-sub">alternative.me</span>
+        <span class="card-sub" title="Quelle: alternative.me — offene API">alternative.me ⓘ</span>
       </div>
       {#if cfng?.value !== null && cfng?.value !== undefined}
         {@const z = zoneOf(cfng.value)}
@@ -173,10 +222,10 @@
     </section>
 
     <!-- VIX -->
-    <section class="card kpi" class:stale={vix?.stale}>
+    <section class="card kpi" class:stale={vix?.stale} title={VIX_TIP}>
       <div class="card-head">
         <span class="card-title">VIX</span>
-        <span class="card-sub">CBOE Volatility</span>
+        <span class="card-sub" title="Quelle: Yahoo Finance ^VIX">CBOE Volatility ⓘ</span>
       </div>
       <div class="kpi-row">
         <span class="kpi-value">{fmtVal(vix?.value, 2)}</span>
@@ -198,25 +247,25 @@
     </section>
 
     <!-- Indizes -->
-    {#if indizes}
-      <section class="card indizes">
+    {#if indizesList.length > 0}
+      <section class="card indizes" title="Aktuelle Kursindizes nach Region, jeweils mit Tages-Δ in %. Stand des letzten Yahoo-Finance-Schlusskurses — bei laufendem Handel evtl. nicht intraday-live.">
         <div class="card-head">
           <span class="card-title">Indizes</span>
+          <span class="card-sub">Yahoo Finance</span>
         </div>
-        {#each [indizes.dax, indizes.sp500, indizes.ndx] as idx}
-          {#if idx}
-            <div class="idx-row">
-              <span class="idx-label">{idx.label}</span>
-              <span class="idx-val">{fmtVal(idx.value, 0)}</span>
-              {#if idx.change_pct !== null && idx.change_pct !== undefined}
-                <span class="idx-delta" class:up={idx.change_pct >= 0} class:down={idx.change_pct < 0}>
-                  {fmtPct(idx.change_pct)}
-                </span>
-              {:else}
-                <span class="idx-delta">—</span>
-              {/if}
-            </div>
-          {/if}
+        {#each indizesList as idx}
+          {@const key = indexKeyOf(idx)}
+          <div class="idx-row" title={key ? INDIZES_TIP[key] : idx.label}>
+            <span class="idx-label">{idx.label}</span>
+            <span class="idx-val">{fmtVal(idx.value, 0)}</span>
+            {#if idx.change_pct !== null && idx.change_pct !== undefined}
+              <span class="idx-delta" class:up={idx.change_pct >= 0} class:down={idx.change_pct < 0}>
+                {fmtPct(idx.change_pct)}
+              </span>
+            {:else}
+              <span class="idx-delta">—</span>
+            {/if}
+          </div>
         {/each}
       </section>
     {/if}

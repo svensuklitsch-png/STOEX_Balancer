@@ -368,10 +368,12 @@ export interface IndexEntry {
   ts: string | null;
 }
 
+export type IndexKey = "dax" | "atx" | "ftse" | "sp500" | "ndx" | "nikkei" | "hsi";
+
 export interface MarketIndicators {
   cnn_fng: FngEntry;
   crypto_fng: FngEntry;
   vix: VixEntry;
-  indizes: Record<"dax" | "sp500" | "ndx", IndexEntry> & { stale?: boolean; error?: string };
+  indizes: Record<IndexKey, IndexEntry> & { stale?: boolean; error?: string };
   as_of: string;
 }

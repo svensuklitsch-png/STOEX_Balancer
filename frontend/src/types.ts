@@ -266,6 +266,10 @@ export interface MonteCarloStats {
   p75_end: number;
   p95_end: number;
   expected_end: number;
+  /** VaR(95 %, Horizont): start − P5. Positiv = Verlust, negativ = Gewinn sogar im schlechtesten Fünftel. */
+  var_95_eur: number;
+  /** CVaR / Expected Shortfall (95 %): E[start − end | end ≤ P5]. Immer ≥ var_95_eur. */
+  cvar_95_eur: number;
   n_paths: number;
   horizon_days: number;
   n_history_days: number;

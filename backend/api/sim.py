@@ -102,6 +102,8 @@ def _serialize_mc(result, req) -> dict:
             "p75_end": result.stats.p75_end,
             "p95_end": result.stats.p95_end,
             "expected_end": result.stats.expected_end,
+            "var_95_eur": result.stats.var_95_eur,
+            "cvar_95_eur": result.stats.cvar_95_eur,
             "n_paths": result.stats.n_paths,
             "horizon_days": result.stats.horizon_days,
             "n_history_days": result.stats.n_history_days,

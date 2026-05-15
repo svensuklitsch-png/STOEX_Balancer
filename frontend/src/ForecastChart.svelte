@@ -150,9 +150,12 @@
     <button title="Pan rechts (→)" onclick={() => zoom.pan(1)} aria-label="Pan rechts">▶</button>
     <span class="range">{zoom.rangeLabel()}</span>
     <span class="legend">
-      <span class="sw band-outer"></span>P5–P95 ·
-      <span class="sw band-inner"></span>P25–P75 ·
-      <span class="sw median"></span>Median
+      <span class="sw band-outer" title="Äußeres Band: P5–P95 — 90 % aller Pfade verlaufen in diesem Bereich."></span>
+      <span title="Äußeres Band: P5–P95 — 90 % aller Pfade verlaufen in diesem Bereich.">P5–P95</span> ·
+      <span class="sw band-inner" title="Inneres Band: P25–P75 — 50 % aller Pfade verlaufen in diesem Bereich (Interquartilsbereich)."></span>
+      <span title="Inneres Band: P25–P75 — 50 % aller Pfade (Interquartilsbereich).">P25–P75</span> ·
+      <span class="sw median" title="Median-Pfad: 50 % der Simulationen enden über, 50 % unter diesem Wert."></span>
+      <span title="Median-Pfad: 50 % der Simulationen enden über, 50 % unter diesem Wert.">Median</span>
     </span>
   </div>
   <div class="chart-host" bind:this={chartHostEl}></div>

@@ -204,14 +204,18 @@
 
   <div class="control-row">
     <div class="tabs" role="tablist" aria-label="Sim-Typ">
-      <button class:active={simType === "historical"} onclick={() => (simType = "historical")}>Historisch</button>
-      <button class:active={simType === "scenario"} onclick={() => (simType = "scenario")} title="Gespeicherte Schock-Szenarien anwenden">Szenario</button>
-      <button class:active={simType === "montecarlo"} onclick={() => (simType = "montecarlo")} title="Forward-Sim mit GBM">Monte Carlo</button>
-      <button class:active={simType === "combined"} onclick={() => (simType = "combined")} title="MC + frei kombinierbare Inputs (Schock / Szenarien / Analystenwerte)">Kombiniert</button>
+      <button class:active={simType === "historical"} onclick={() => (simType = "historical")}
+              title="Reale historische Portfolioentwicklung aus echten Kursdaten — kein Zukunftsbezug.">Historisch</button>
+      <button class:active={simType === "scenario"} onclick={() => (simType = "scenario")}
+              title="MC-Sim mit zeitvariablen Schocks: Szenarien setzen zu wählbarem Zeitpunkt ein und wirken über eine einstellbare Dauer.">Szenario</button>
+      <button class:active={simType === "montecarlo"} onclick={() => (simType = "montecarlo")}
+              title="Forward-Simulation per Geometric Brownian Motion (GBM): tausende zufällige Zukunftspfade aus historischem μ und Σ. Chart zeigt P5/P25/Median/P75/P95-Bänder.">Monte Carlo</button>
+      <button class:active={simType === "combined"} onclick={() => (simType = "combined")}
+              title="MC mit drei frei kombinierbaren Inputs: Initial-Schock aus Stress-Slidern, zeitvariable Szenarien und Analystenwachstum — jeder Input einzeln aktivierbar.">Kombiniert</button>
     </div>
 
     {#if simType === "historical"}
-      <label class="window" title="Wieviel Historie geladen wird. Sichtbarer Bereich danach mit Toolbar/Pfeiltasten">
+      <label class="window" title="Wieviel historische Kursdaten geladen werden. Sichtbaren Bereich danach mit Toolbar/Pfeiltasten anpassen.">
         Daten:
         <select bind:value={windowYears}>
           <option value={1}>1 Jahr</option>
@@ -221,7 +225,7 @@
         </select>
       </label>
     {:else if simType === "montecarlo" || simType === "combined" || simType === "scenario"}
-      <label class="window">
+      <label class="window" title="Wie weit die Sim vorwärts rechnet. Längerer Horizont → breitere P-Bänder (mehr Unsicherheit über Zeit).">
         Horizont:
         <select bind:value={horizonYears}>
           <option value={1}>1 Jahr</option>
@@ -230,7 +234,7 @@
           <option value={10}>10 Jahre</option>
         </select>
       </label>
-      <label class="window">
+      <label class="window" title="Anzahl simulierter Zufallspfade. Mehr Pfade → stabilere Perzentile, aber längere Rechenzeit.">
         Pfade:
         <select bind:value={nPaths}>
           <option value={1000}>1.000</option>
@@ -243,9 +247,12 @@
 
   <div class="control-row">
     <div class="tabs scope" role="tablist" aria-label="Auswahl-Scope">
-      <button class:active={scope === "portfolio"} onclick={() => setScope("portfolio")}>Gesamt</button>
-      <button class:active={scope === "batches"} onclick={() => setScope("batches")}>Batches</button>
-      <button class:active={scope === "stocks"} onclick={() => setScope("stocks")}>Einzeltitel</button>
+      <button class:active={scope === "portfolio"} onclick={() => setScope("portfolio")}
+              title="Simuliert das gesamte Portfolio über alle Batches.">Gesamt</button>
+      <button class:active={scope === "batches"} onclick={() => setScope("batches")}
+              title="Wähle einzelne Batches — Korrelationen zwischen Titeln im gewählten Scope bleiben erhalten.">Batches</button>
+      <button class:active={scope === "stocks"} onclick={() => setScope("stocks")}
+              title="Simuliere ausgewählte Einzeltitel — Korrelationen zwischen ihnen bleiben erhalten.">Einzeltitel</button>
     </div>
 
     <button class="run primary" onclick={run} disabled={running || selectionLooksEmpty()}>
@@ -353,14 +360,16 @@
     {:else}
       <ForecastChart dates={scResult.dates} bands={scResult.bands} sample_paths={scResult.sample_paths} />
       <div class="metrics">
-        <div class="metric"><span class="m-label">Start (heute)</span><span class="m-value">{fmtEur(scResult.stats.start_value)}</span></div>
-        <div class="metric"><span class="m-label">P5 Ende</span><span class="m-value down">{fmtEur(scResult.stats.p5_end)}</span></div>
-        <div class="metric"><span class="m-label">Median Ende</span><span class="m-value">{fmtEur(scResult.stats.median_end)}</span></div>
-        <div class="metric"><span class="m-label">P95 Ende</span><span class="m-value up">{fmtEur(scResult.stats.p95_end)}</span></div>
-        <div class="metric"><span class="m-label">Δ Median</span><span class="m-value {colorClass(scResult.stats.median_end - scResult.stats.start_value)}">{pct(((scResult.stats.median_end / Math.max(1e-9, scResult.stats.start_value)) - 1) * 100)}</span></div>
-        <div class="metric"><span class="m-label">Szenarien</span><span class="m-value">{scResult.scenarios.length}</span></div>
-        <div class="metric"><span class="m-label">Pfade × Tage</span><span class="m-value">{scResult.stats.n_paths.toLocaleString("de-DE")} × {scResult.stats.horizon_days}</span></div>
-        <div class="metric"><span class="m-label">Historie</span><span class="m-value">{scResult.stats.n_history_days} d</span></div>
+        <div class="metric" title="Portfoliowert zu Simulationsbeginn (heute)."><span class="m-label">Start (heute)</span><span class="m-value">{fmtEur(scResult.stats.start_value)}</span></div>
+        <div class="metric" title="5. Perzentil am Horizont-Ende: In 5 % der Szenarien liegt der Endwert darunter. Untere Grenze des äußeren Farbbands im Chart."><span class="m-label">P5 Ende</span><span class="m-value down">{fmtEur(scResult.stats.p5_end)}</span></div>
+        <div class="metric" title="Median: 50 % der Pfade enden über, 50 % unter diesem Wert. Die grüne Linie im Chart. Robuster als der Erwartungswert."><span class="m-label">Median Ende</span><span class="m-value">{fmtEur(scResult.stats.median_end)}</span></div>
+        <div class="metric" title="95. Perzentil am Horizont-Ende: Nur 5 % der Szenarien übertreffen diesen Wert. Obere Grenze des äußeren Farbbands."><span class="m-label">P95 Ende</span><span class="m-value up">{fmtEur(scResult.stats.p95_end)}</span></div>
+        <div class="metric" title="VaR (95 %, Horizont): Verlust, der mit 95 % Wahrscheinlichkeit nicht überschritten wird. Berechnung: Start − P5. Negativ = du liegst sogar im schlechtesten Fünftel im Plus."><span class="m-label">VaR 95 %</span><span class="m-value {colorClass(-scResult.stats.var_95_eur)}">{fmtEur(-scResult.stats.var_95_eur)}</span></div>
+        <div class="metric" title="CVaR / Expected Shortfall (95 %): Durchschnittlicher Verlust in den schlimmsten 5 % aller Szenarien — geht über den VaR hinaus und misst die echte Verlusttiefe im Tail. CVaR ≥ VaR."><span class="m-label">CVaR 95 %</span><span class="m-value {colorClass(-scResult.stats.cvar_95_eur)}">{fmtEur(-scResult.stats.cvar_95_eur)}</span></div>
+        <div class="metric" title="Prozentuale Veränderung: (Median Ende − Start) / Start."><span class="m-label">Δ Median</span><span class="m-value {colorClass(scResult.stats.median_end - scResult.stats.start_value)}">{pct(((scResult.stats.median_end / Math.max(1e-9, scResult.stats.start_value)) - 1) * 100)}</span></div>
+        <div class="metric" title="Anzahl aktiver Szenarien — jedes definiert zeitvariable Zusatz-Drifts (z.B. Schock über 3 Monate)."><span class="m-label">Szenarien</span><span class="m-value">{scResult.scenarios.length}</span></div>
+        <div class="metric" title="Anzahl simulierter Pfade × Handelstage Horizont. Mehr Pfade → stabilere Perzentile."><span class="m-label">Pfade × Tage</span><span class="m-value">{scResult.stats.n_paths.toLocaleString("de-DE")} × {scResult.stats.horizon_days}</span></div>
+        <div class="metric" title="Handelstage historischer Kursdaten, aus denen μ (Drift) und Kovarianzmatrix (Korrelationen/Volatilität) geschätzt wurden."><span class="m-label">Historie</span><span class="m-value">{scResult.stats.n_history_days} d</span></div>
       </div>
       {#if scResult.missing_tickers.length}
         <p class="hint">Ohne Historie: {scResult.missing_tickers.join(", ")}</p>
@@ -513,14 +522,16 @@
         </div>
       {/if}
       <div class="metrics">
-        <div class="metric"><span class="m-label">Start nach Schock</span><span class="m-value">{fmtEur(cbResult.stats.start_value)}</span></div>
-        <div class="metric"><span class="m-label">P5 Ende</span><span class="m-value down">{fmtEur(cbResult.stats.p5_end)}</span></div>
-        <div class="metric"><span class="m-label">Median Ende</span><span class="m-value">{fmtEur(cbResult.stats.median_end)}</span></div>
-        <div class="metric"><span class="m-label">P95 Ende</span><span class="m-value up">{fmtEur(cbResult.stats.p95_end)}</span></div>
-        <div class="metric"><span class="m-label">Erwartet</span><span class="m-value">{fmtEur(cbResult.stats.expected_end)}</span></div>
-        <div class="metric"><span class="m-label">Δ Median</span><span class="m-value {colorClass(cbResult.stats.median_end - cbResult.stats.start_value)}">{pct(((cbResult.stats.median_end / Math.max(1e-9, cbResult.stats.start_value)) - 1) * 100)}</span></div>
-        <div class="metric"><span class="m-label">Pfade × Tage</span><span class="m-value">{cbResult.stats.n_paths.toLocaleString("de-DE")} × {cbResult.stats.horizon_days}</span></div>
-        <div class="metric"><span class="m-label">Aktive Inputs</span><span class="m-value">
+        <div class="metric" title="Portfoliowert nach Anwendung des Initial-Schocks aus den Stress-Slidern — Startpunkt der eigentlichen Forward-Sim."><span class="m-label">Start nach Schock</span><span class="m-value">{fmtEur(cbResult.stats.start_value)}</span></div>
+        <div class="metric" title="5. Perzentil am Horizont-Ende: In 5 % der Szenarien liegt der Endwert darunter. Untere Grenze des äußeren Farbbands im Chart."><span class="m-label">P5 Ende</span><span class="m-value down">{fmtEur(cbResult.stats.p5_end)}</span></div>
+        <div class="metric" title="Median: 50 % der Pfade enden über, 50 % unter diesem Wert. Die grüne Linie im Chart. Robuster als der Erwartungswert."><span class="m-label">Median Ende</span><span class="m-value">{fmtEur(cbResult.stats.median_end)}</span></div>
+        <div class="metric" title="95. Perzentil am Horizont-Ende: Nur 5 % der Szenarien übertreffen diesen Wert. Obere Grenze des äußeren Farbbands."><span class="m-label">P95 Ende</span><span class="m-value up">{fmtEur(cbResult.stats.p95_end)}</span></div>
+        <div class="metric" title="Arithmetischer Mittelwert aller simulierten Endwerte. Durch seltene Extrem-Gewinne oft leicht über dem Median — theoretisch fairer Erwartungswert, aber kein typisches Ergebnis."><span class="m-label">Erwartet</span><span class="m-value">{fmtEur(cbResult.stats.expected_end)}</span></div>
+        <div class="metric" title="VaR (95 %, Horizont): Verlust, der mit 95 % Wahrscheinlichkeit nicht überschritten wird. Berechnung: Start − P5. Negativ = du liegst sogar im schlechtesten Fünftel im Plus."><span class="m-label">VaR 95 %</span><span class="m-value {colorClass(-cbResult.stats.var_95_eur)}">{fmtEur(-cbResult.stats.var_95_eur)}</span></div>
+        <div class="metric" title="CVaR / Expected Shortfall (95 %): Durchschnittlicher Verlust in den schlimmsten 5 % aller Szenarien — geht über den VaR hinaus und misst die echte Verlusttiefe im Tail. CVaR ≥ VaR."><span class="m-label">CVaR 95 %</span><span class="m-value {colorClass(-cbResult.stats.cvar_95_eur)}">{fmtEur(-cbResult.stats.cvar_95_eur)}</span></div>
+        <div class="metric" title="Prozentuale Veränderung: (Median Ende − Start nach Schock) / Start nach Schock."><span class="m-label">Δ Median</span><span class="m-value {colorClass(cbResult.stats.median_end - cbResult.stats.start_value)}">{pct(((cbResult.stats.median_end / Math.max(1e-9, cbResult.stats.start_value)) - 1) * 100)}</span></div>
+        <div class="metric" title="Anzahl simulierter Pfade × Handelstage Horizont. Mehr Pfade → stabilere Perzentile."><span class="m-label">Pfade × Tage</span><span class="m-value">{cbResult.stats.n_paths.toLocaleString("de-DE")} × {cbResult.stats.horizon_days}</span></div>
+        <div class="metric" title="Welche Inputs in diese Sim eingeflossen sind: Initial-Schock, Szenarien (zeitvariable Drift), Analyst-Gewicht."><span class="m-label">Aktive Inputs</span><span class="m-value">
           {[
             Object.keys(cbResult.shocks).length > 0 ? "Schock" : null,
             (cbResult.scenarios?.length ?? 0) > 0 ? `${cbResult.scenarios?.length} Szenario` : null,
@@ -563,14 +574,16 @@
         slot_labels={lastRunSlotLabels}
       />
       <div class="metrics">
-        <div class="metric"><span class="m-label">Start (heute)</span><span class="m-value">{fmtEur(mcResult.stats.start_value)}</span></div>
-        <div class="metric"><span class="m-label">P5 Ende</span><span class="m-value down">{fmtEur(mcResult.stats.p5_end)}</span></div>
-        <div class="metric"><span class="m-label">{mcResult.n_slots_used ? "Pool-Median" : "Median Ende"}</span><span class="m-value">{fmtEur(mcResult.stats.median_end)}</span></div>
-        <div class="metric"><span class="m-label">P95 Ende</span><span class="m-value up">{fmtEur(mcResult.stats.p95_end)}</span></div>
-        <div class="metric"><span class="m-label">Erwartet</span><span class="m-value">{fmtEur(mcResult.stats.expected_end)}</span></div>
-        <div class="metric"><span class="m-label">Δ Median</span><span class="m-value {colorClass(mcResult.stats.median_end - mcResult.stats.start_value)}">{pct(((mcResult.stats.median_end / Math.max(1e-9, mcResult.stats.start_value)) - 1) * 100)}</span></div>
-        <div class="metric"><span class="m-label">Pfade × Tage</span><span class="m-value">{mcResult.stats.n_paths.toLocaleString("de-DE")} × {mcResult.stats.horizon_days}</span></div>
-        <div class="metric"><span class="m-label">{mcResult.n_slots_used ? "Slots" : "Historie"}</span><span class="m-value">{mcResult.n_slots_used ? `${mcResult.n_slots_used} × Pool` : `${mcResult.stats.n_history_days} d`}</span></div>
+        <div class="metric" title="Portfoliowert zu Simulationsbeginn (heute)."><span class="m-label">Start (heute)</span><span class="m-value">{fmtEur(mcResult.stats.start_value)}</span></div>
+        <div class="metric" title="5. Perzentil am Horizont-Ende: In 5 % der simulierten Szenarien liegt der Endwert darunter. Untere Grenze des äußeren Farbbands im Chart."><span class="m-label">P5 Ende</span><span class="m-value down">{fmtEur(mcResult.stats.p5_end)}</span></div>
+        <div class="metric" title="{mcResult.n_slots_used ? 'Pool-Median: Median über alle Modell-Slots gepooled — breite Bänder enthalten auch Modellunsicherheit.' : 'Median: 50 % der Pfade enden über, 50 % unter diesem Wert. Die grüne Linie im Chart. Robuster als der Erwartungswert.'}"><span class="m-label">{mcResult.n_slots_used ? "Pool-Median" : "Median Ende"}</span><span class="m-value">{fmtEur(mcResult.stats.median_end)}</span></div>
+        <div class="metric" title="95. Perzentil am Horizont-Ende: Nur 5 % der Szenarien übertreffen diesen Wert. Obere Grenze des äußeren Farbbands."><span class="m-label">P95 Ende</span><span class="m-value up">{fmtEur(mcResult.stats.p95_end)}</span></div>
+        <div class="metric" title="Arithmetischer Mittelwert aller simulierten Endwerte. Durch seltene Extrem-Gewinne oft leicht über dem Median — theoretisch fairer Erwartungswert, aber kein typisches Ergebnis."><span class="m-label">Erwartet</span><span class="m-value">{fmtEur(mcResult.stats.expected_end)}</span></div>
+        <div class="metric" title="VaR (95 %, Horizont): Verlust, der mit 95 % Wahrscheinlichkeit nicht überschritten wird. Berechnung: Start − P5. Negativ = du liegst sogar im schlechtesten Fünftel im Plus."><span class="m-label">VaR 95 %</span><span class="m-value {colorClass(-mcResult.stats.var_95_eur)}">{fmtEur(-mcResult.stats.var_95_eur)}</span></div>
+        <div class="metric" title="CVaR / Expected Shortfall (95 %): Durchschnittlicher Verlust in den schlimmsten 5 % aller Szenarien — geht über den VaR hinaus und misst die echte Verlusttiefe im Tail. CVaR ≥ VaR."><span class="m-label">CVaR 95 %</span><span class="m-value {colorClass(-mcResult.stats.cvar_95_eur)}">{fmtEur(-mcResult.stats.cvar_95_eur)}</span></div>
+        <div class="metric" title="Prozentuale Veränderung: (Median Ende − Start) / Start."><span class="m-label">Δ Median</span><span class="m-value {colorClass(mcResult.stats.median_end - mcResult.stats.start_value)}">{pct(((mcResult.stats.median_end / Math.max(1e-9, mcResult.stats.start_value)) - 1) * 100)}</span></div>
+        <div class="metric" title="Anzahl simulierter Pfade × Handelstage Horizont. Mehr Pfade → stabilere Perzentile."><span class="m-label">Pfade × Tage</span><span class="m-value">{mcResult.stats.n_paths.toLocaleString("de-DE")} × {mcResult.stats.horizon_days}</span></div>
+        <div class="metric" title="{mcResult.n_slots_used ? 'Multi-Slot-Modus: N verschiedene Modelle wurden parallel gerechnet, ihre Pfade zu einem Pool zusammengeführt. Bänder enthalten so auch Modellunsicherheit.' : 'Handelstage historischer Kursdaten, aus denen μ (Drift) und Kovarianzmatrix (Korrelationen/Volatilität) geschätzt wurden.'}"><span class="m-label">{mcResult.n_slots_used ? "Slots" : "Historie"}</span><span class="m-value">{mcResult.n_slots_used ? `${mcResult.n_slots_used} × Pool` : `${mcResult.stats.n_history_days} d`}</span></div>
       </div>
       {#if mcResult.n_slots_used}
         <div class="slot-stats">
@@ -603,31 +616,31 @@
     {:else}
       <HistoricalChart dates={result.dates} values={result.values_eur} />
       <div class="metrics">
-        <div class="metric">
+        <div class="metric" title="Portfoliowert am ersten Tag des betrachteten Fensters.">
           <span class="m-label">Start</span>
           <span class="m-value">{fmtEur(result.metrics.start_value)}</span>
         </div>
-        <div class="metric">
+        <div class="metric" title="Portfoliowert am letzten verfügbaren Handelstag im Fenster.">
           <span class="m-label">Ende</span>
           <span class="m-value">{fmtEur(result.metrics.end_value)}</span>
         </div>
-        <div class="metric">
+        <div class="metric" title="Gesamtrendite über den gesamten betrachteten Zeitraum: (Ende − Start) / Start.">
           <span class="m-label">Total</span>
           <span class="m-value {colorClass(result.metrics.total_return_pct)}">{pct(result.metrics.total_return_pct)}</span>
         </div>
-        <div class="metric">
+        <div class="metric" title="Annualisierte Rendite (CAGR): geometrisches Wachstum pro Jahr, das den gleichen Gesamtertrag ergibt wie der betrachtete Zeitraum.">
           <span class="m-label">p.a.</span>
           <span class="m-value {colorClass(result.metrics.annualized_return_pct)}">{pct(result.metrics.annualized_return_pct)}</span>
         </div>
-        <div class="metric">
+        <div class="metric" title="Annualisierte Volatilität: Standardabweichung der täglichen log-Renditen × √252. Misst die durchschnittliche Schwankungsbreite pro Jahr.">
           <span class="m-label">Vol p.a.</span>
           <span class="m-value">{pct(result.metrics.volatility_pct)}</span>
         </div>
-        <div class="metric">
+        <div class="metric" title="Maximum Drawdown: größter prozentualer Rückgang vom Hochpunkt bis zum nachfolgenden Tief im Beobachtungszeitraum — Worst-Case-Verlust aus historischer Sicht.">
           <span class="m-label">Max DD</span>
           <span class="m-value {colorClass(result.metrics.max_drawdown_pct)}">{pct(result.metrics.max_drawdown_pct)}</span>
         </div>
-        <div class="metric">
+        <div class="metric" title="Anzahl der Handelstage im betrachteten Fenster.">
           <span class="m-label">Tage</span>
           <span class="m-value">{result.metrics.days}</span>
         </div>

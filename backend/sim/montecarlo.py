@@ -46,6 +46,10 @@ class MonteCarloStats:
     p75_end: float
     p95_end: float
     expected_end: float
+    # VaR(95%, Horizont) = start − P5; positiv = Verlust, negativ = Gewinn sogar im schlechtesten Fünftel
+    var_95_eur: float
+    # CVaR/Expected Shortfall(95%): E[Start − End | End ≤ P5]; immer ≥ var_95_eur
+    cvar_95_eur: float
     n_paths: int
     horizon_days: int
     n_history_days: int
@@ -327,14 +331,18 @@ def _compute_single_slot(
     sample_paths = [port[i].tolist() for i in sample_idx]
 
     end = port[:, -1]
+    p5_val = float(np.percentile(end, 5))
+    tail = end[end <= p5_val]
     stats = MonteCarloStats(
         start_value=ctx.today_val,
         median_end=float(np.median(end)),
-        p5_end=float(np.percentile(end, 5)),
+        p5_end=p5_val,
         p25_end=float(np.percentile(end, 25)),
         p75_end=float(np.percentile(end, 75)),
         p95_end=float(np.percentile(end, 95)),
         expected_end=float(end.mean()),
+        var_95_eur=ctx.today_val - p5_val,
+        cvar_95_eur=ctx.today_val - float(tail.mean()) if len(tail) > 0 else ctx.today_val - p5_val,
         n_paths=n_paths,
         horizon_days=horizon_days,
         n_history_days=int(len(ctx.log_returns)),
@@ -406,14 +414,18 @@ def _compute_multi_slot(
             sample_paths.append(port[i].tolist())
 
     end = pool[:, -1]
+    p5_val = float(np.percentile(end, 5))
+    tail = end[end <= p5_val]
     stats = MonteCarloStats(
         start_value=ctx.today_val,
         median_end=float(np.median(end)),
-        p5_end=float(np.percentile(end, 5)),
+        p5_end=p5_val,
         p25_end=float(np.percentile(end, 25)),
         p75_end=float(np.percentile(end, 75)),
         p95_end=float(np.percentile(end, 95)),
         expected_end=float(end.mean()),
+        var_95_eur=ctx.today_val - p5_val,
+        cvar_95_eur=ctx.today_val - float(tail.mean()) if len(tail) > 0 else ctx.today_val - p5_val,
         n_paths=int(pool.shape[0]),
         horizon_days=horizon_days,
         n_history_days=int(len(ctx.log_returns)),
@@ -452,7 +464,8 @@ def _empty(horizon_days: int, n_paths: int, *, tickers_used: list[str], missing:
            error: Optional[str]) -> MonteCarloResult:
     stats = MonteCarloStats(
         start_value=0.0, median_end=0.0, p5_end=0.0, p25_end=0.0, p75_end=0.0, p95_end=0.0,
-        expected_end=0.0, n_paths=n_paths, horizon_days=horizon_days, n_history_days=0,
+        expected_end=0.0, var_95_eur=0.0, cvar_95_eur=0.0,
+        n_paths=n_paths, horizon_days=horizon_days, n_history_days=0,
     )
     return MonteCarloResult(
         dates=[],

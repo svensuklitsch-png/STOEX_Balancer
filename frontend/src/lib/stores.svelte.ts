@@ -10,6 +10,8 @@ import type {
   GroupNode,
   Holding,
   MarketIndicators,
+  PortfolioExport,
+  PortfolioIndex,
   Portfolio,
   PricesResponse,
   Quote,
@@ -53,6 +55,9 @@ function createStore() {
   /** Marktindikatoren (Fear & Greed, VIX, Indizes). 15-min TTL im Backend. */
   let marketIndicators = $state<MarketIndicators | null>(null);
   let refreshingMarket = $state(false);
+  /** Multi-Portfolio: Index mit aktivem ID + Meta-Liste. */
+  let portfolioIndex = $state<PortfolioIndex | null>(null);
+  let switchingPortfolio = $state(false);
 
   const stockIndex = $derived(buildStockIndex(tree));
 
@@ -60,18 +65,20 @@ function createStore() {
     loading = true;
     error = null;
     try {
-      const [s, p, pr, sc, fd] = await Promise.all([
+      const [s, p, pr, sc, fd, pi] = await Promise.all([
         api.getStocks(),
         api.getPortfolio(),
         api.getPrices(),
         api.getScenarios(),
         api.getFundamentals(),
+        api.getPortfolios(),
       ]);
       tree = s.tree;
       portfolio = p;
       applyPrices(pr);
       scenarios = sc.scenarios;
       fundamentals = fd.fundamentals;
+      portfolioIndex = pi;
       rebuildDndFromPortfolio();
     } catch (e) {
       error = (e as Error).message;
@@ -80,6 +87,76 @@ function createStore() {
     }
     // Marktindikatoren im Hintergrund — blockiert nicht den initial render.
     void loadMarketIndicators(false);
+  }
+
+  /** Wechselt das aktive Portfolio, lädt anschließend alle Daten neu. */
+  async function switchPortfolio(id: string): Promise<void> {
+    if (portfolioIndex?.active_id === id) return;
+    switchingPortfolio = true;
+    error = null;
+    try {
+      portfolioIndex = await api.activatePortfolio(id);
+      // Stress-Slider verlieren beim Wechsel ihren Bezug
+      stressByBatch = {};
+      // Portfolio + Tree (stocks) neu laden — Tree weil Import-Stocks neu sein können
+      const [s, p] = await Promise.all([api.getStocks(), api.getPortfolio()]);
+      tree = s.tree;
+      portfolio = p;
+      rebuildDndFromPortfolio();
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      switchingPortfolio = false;
+    }
+  }
+
+  async function createPortfolio(name: string): Promise<void> {
+    error = null;
+    try {
+      const meta = await api.createPortfolio(name);
+      portfolioIndex = await api.getPortfolios();
+      await switchPortfolio(meta.id);
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  }
+
+  async function renamePortfolio(id: string, name: string): Promise<void> {
+    error = null;
+    try {
+      await api.renamePortfolio(id, name);
+      portfolioIndex = await api.getPortfolios();
+      if (portfolioIndex.active_id === id) {
+        portfolio = { ...portfolio, name };
+      }
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  }
+
+  async function deletePortfolio(id: string): Promise<void> {
+    error = null;
+    try {
+      await api.deletePortfolio(id);
+      portfolioIndex = await api.getPortfolios();
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  }
+
+  async function importPortfolio(data: PortfolioExport): Promise<void> {
+    error = null;
+    try {
+      const result = await api.importPortfolio(data);
+      portfolioIndex = await api.getPortfolios();
+      await switchPortfolio(result.id);
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  }
+
+  async function exportPortfolio(id: string): Promise<PortfolioExport> {
+    return api.exportPortfolio(id);
   }
 
   async function loadMarketIndicators(forceRefresh = false): Promise<void> {
@@ -574,6 +651,18 @@ function createStore() {
       return refreshingMarket;
     },
     loadMarketIndicators,
+    get portfolioIndex() {
+      return portfolioIndex;
+    },
+    get switchingPortfolio() {
+      return switchingPortfolio;
+    },
+    switchPortfolio,
+    createPortfolio,
+    renamePortfolio,
+    deletePortfolio,
+    importPortfolio,
+    exportPortfolio,
   };
 }
 

@@ -1,22 +1,22 @@
 from fastapi import APIRouter, HTTPException
 
-from backend.core import storage
+from backend.core import portfolios as portfolios_store
 from backend.models import Portfolio
 
 router = APIRouter(prefix="/api/portfolio", tags=["portfolio"])
 
-DEFAULT_PORTFOLIO = Portfolio().model_dump()
-
 
 @router.get("")
 def get_portfolio() -> dict:
-    return storage.read_json("portfolio.json", default=DEFAULT_PORTFOLIO)
+    """Lädt das aktive Portfolio (aus dem Multi-Portfolio-Index)."""
+    return portfolios_store.read_active()
 
 
 @router.put("")
 def put_portfolio(portfolio: Portfolio) -> dict:
+    """Schreibt das aktive Portfolio."""
     _validate_unique_stock_ids(portfolio)
-    storage.write_json("portfolio.json", portfolio.model_dump())
+    portfolios_store.write_active(portfolio.model_dump())
     return portfolio.model_dump()
 
 

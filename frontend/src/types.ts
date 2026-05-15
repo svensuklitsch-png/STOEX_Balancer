@@ -370,6 +370,38 @@ export interface IndexEntry {
 
 export type IndexKey = "dax" | "atx" | "ftse" | "sp500" | "ndx" | "nikkei" | "hsi";
 
+/** Multi-Portfolio: Index-Meta. */
+export interface PortfolioMeta {
+  id: string;
+  name: string;
+  modified_at: string;
+}
+
+export interface PortfolioIndex {
+  version: number;
+  active_id: string;
+  portfolios: PortfolioMeta[];
+}
+
+export interface ExportedStock {
+  id: string;
+  ticker: string;
+  name: string;
+  currency: string;
+  asset_class?: string;
+}
+
+export interface PortfolioExport {
+  version: number;
+  exported_at: string;
+  portfolio: Portfolio;
+  stocks: ExportedStock[];
+}
+
+export interface ImportResult extends PortfolioMeta {
+  stocks_added: number;
+}
+
 export interface MarketIndicators {
   cnn_fng: FngEntry;
   crypto_fng: FngEntry;

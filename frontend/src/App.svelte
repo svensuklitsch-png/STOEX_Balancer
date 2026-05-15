@@ -10,6 +10,7 @@
   import MidPanel from "./MidPanel.svelte";
   import MarketPulse from "./MarketPulse.svelte";
   import InvestorsColumn from "./InvestorsColumn.svelte";
+  import PortfolioSwitcher from "./PortfolioSwitcher.svelte";
   import QuotesTicker from "./QuotesTicker.svelte";
 
   type Pane = "pulse" | "lib" | "sim" | "work";
@@ -23,7 +24,8 @@
 <div class="app">
   <QuotesTicker />
   <header class="topbar">
-    <h1>stoex_balancer</h1>
+    <span class="brand" title="stoex_balancer">📈</span>
+    <PortfolioSwitcher />
     <div class="total">
       <span class="total-label">Total</span>
       {#if store.anyStressActive()}
@@ -127,9 +129,9 @@
     border-bottom: 1px solid #2a2e36;
     padding-bottom: 0.5rem;
   }
-  h1 {
-    margin: 0;
-    font-size: 1.2rem;
+  .brand {
+    font-size: 1.3rem;
+    line-height: 1;
   }
   .total {
     flex: 1;

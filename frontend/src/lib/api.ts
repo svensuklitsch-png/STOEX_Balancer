@@ -24,6 +24,10 @@ import type {
   FundamentalsResponse,
   FundamentalsEntry,
   MarketIndicators,
+  PortfolioIndex,
+  PortfolioMeta,
+  PortfolioExport,
+  ImportResult,
 } from "../types";
 
 async function jsonOrThrow<T>(res: Response): Promise<T> {
@@ -147,4 +151,37 @@ export const api = {
     fetch(`/api/market/indicators${forceRefresh ? "?force_refresh=true" : ""}`).then((r) =>
       jsonOrThrow<MarketIndicators>(r),
     ),
+
+  // Multi-Portfolio
+  getPortfolios: () => fetch("/api/portfolios").then((r) => jsonOrThrow<PortfolioIndex>(r)),
+  createPortfolio: (name: string) =>
+    fetch("/api/portfolios", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).then((r) => jsonOrThrow<PortfolioMeta>(r)),
+  renamePortfolio: (id: string, name: string) =>
+    fetch(`/api/portfolios/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).then((r) => jsonOrThrow<PortfolioMeta>(r)),
+  deletePortfolio: async (id: string) => {
+    const res = await fetch(`/api/portfolios/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  },
+  activatePortfolio: (id: string) =>
+    fetch(`/api/portfolios/${encodeURIComponent(id)}/activate`, { method: "POST" }).then((r) =>
+      jsonOrThrow<PortfolioIndex>(r),
+    ),
+  exportPortfolio: (id: string) =>
+    fetch(`/api/portfolios/${encodeURIComponent(id)}/export`).then((r) =>
+      jsonOrThrow<PortfolioExport>(r),
+    ),
+  importPortfolio: (data: PortfolioExport) =>
+    fetch("/api/portfolios/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }).then((r) => jsonOrThrow<ImportResult>(r)),
 };

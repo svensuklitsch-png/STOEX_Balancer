@@ -25,16 +25,17 @@
 
   $effect(() => {
     if (!open) return;
-    const handler = (e: MouseEvent) => {
-      const t = e.target as HTMLElement;
-      if (!t.closest(".switcher")) close();
+    // pointerdown statt click: feuert _vor_ State-Update und DOM-Re-Render.
+    // Sonst kann ein onclick-Handler (z.B. "Verwalten") manageMode wechseln und
+    // damit den ursprünglich geklickten Button aus dem DOM entfernen — danach
+    // gibt closest(".switcher") für das orphan Element null zurück und das
+    // Menü würde fälschlich geschlossen.
+    const handler = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!t || !t.closest(".switcher")) close();
     };
-    // Im nächsten Frame attachen, sonst wird der eigene Trigger-Klick gefangen
-    const tid = window.setTimeout(() => document.addEventListener("click", handler), 0);
-    return () => {
-      clearTimeout(tid);
-      document.removeEventListener("click", handler);
-    };
+    document.addEventListener("pointerdown", handler);
+    return () => document.removeEventListener("pointerdown", handler);
   });
 
   async function selectPortfolio(id: string) {

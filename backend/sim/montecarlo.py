@@ -204,11 +204,6 @@ def _prepare_context(
                       error=f"Zu wenig Historie ({len(log_returns)} Tage, min {MIN_HISTORY_DAYS}).")
 
     n_assets = log_returns.shape[1]
-    cells = n_paths_total * horizon_days * n_assets   # Pool-Größe (bei Multi-Slot identisch zu Single)
-    if cells > MAX_CELLS:
-        return _empty(horizon_days, n_paths_total, tickers_used=tickers_used, missing=missing,
-                      error=f"Zu groß: {n_paths_total} Pfade × {horizon_days} Tage × {n_assets} Assets "
-                            f"= {cells:,} Zellen (max {MAX_CELLS:,}).")
 
     # --- Markt-Indizes für CAPM (irgendein Slot CAPM/CAPM-Yahoo, oder Per-Stock-Override) ---
     needs_capm = any(c.drift in ("capm", "capm_yahoo") for c in all_choices) or any(
@@ -284,21 +279,32 @@ def _compute_port_paths(
         yahoo_betas=yahoo_betas,
     )
     rng = np.random.default_rng(seed)
-    shocks = distribution.generate_correlated_shocks(
-        rng, n_paths, horizon_days, ctx.log_returns, ctx.L, choice,
-    )
     vol_scale = volatility.compute_vol_scale(ctx.log_returns, horizon_days, choice)
 
-    dlog = mu[None, None, :] + shocks * vol_scale[None, :, :]
-    if ctx.extra_drift_tensor is not None:
-        dlog = dlog + ctx.extra_drift_tensor[None, :, :]
+    # Schritt-Tensor (n_paths × n_assets) als laufender Zustand — kein 3D-Alloc über gesamten Horizont.
+    # chunk_size: wieviele Tage pro Iteration in den Arbeitsspeicher passen.
+    chunk_size = max(1, MAX_CELLS // max(1, n_paths * ctx.n_assets))
+    log_v = np.broadcast_to(ctx.log_V0, (n_paths, ctx.n_assets)).copy()   # (paths, assets) float32
 
-    log_V = ctx.log_V0[None, None, :] + dlog.cumsum(axis=1)
-    V = np.exp(log_V)
-    port = V.sum(axis=2)                                                # (paths, days)
-    port_full = np.concatenate(
-        [np.full((n_paths, 1), ctx.today_val, dtype=np.float32), port], axis=1,
-    )
+    port_full = np.empty((n_paths, horizon_days + 1), dtype=np.float32)
+    port_full[:, 0] = ctx.today_val
+
+    t = 0
+    while t < horizon_days:
+        c = min(chunk_size, horizon_days - t)
+        shocks = distribution.generate_correlated_shocks(
+            rng, n_paths, c, ctx.log_returns, ctx.L, choice,
+        )                                                                    # (paths, c, assets)
+        dlog = mu[None, None, :] + shocks * vol_scale[None, t:t + c, :]
+        if ctx.extra_drift_tensor is not None:
+            dlog = dlog + ctx.extra_drift_tensor[None, t:t + c, :]
+
+        # Kumulativer Log-Return innerhalb des Chunks, aufbauend auf laufendem Zustand.
+        log_v_chunk = log_v[:, None, :] + dlog.cumsum(axis=1)               # (paths, c, assets)
+        port_full[:, t + 1:t + c + 1] = np.exp(log_v_chunk).sum(axis=2)    # (paths, c)
+        log_v = log_v_chunk[:, -1, :].copy()
+        t += c
+
     return port_full, rng
 
 

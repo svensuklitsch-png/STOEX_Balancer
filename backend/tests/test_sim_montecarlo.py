@@ -149,17 +149,38 @@ def test_mc_empty_holdings_returns_error(client, monkeypatch):
     assert body["error"] is not None
 
 
-def test_mc_rejects_too_large_request(client, monkeypatch):
+def test_mc_large_portfolio_uses_chunking(client, monkeypatch):
+    """Ehemals zu groß (> MAX_CELLS) — jetzt via Chunked-Sim ohne Fehler."""
+    import backend.sim.montecarlo as mc_mod
     _fake_constant_returns(monkeypatch)
+    # chunk_size = MAX_CELLS / (n_paths * n_assets) = 50M / (20000*2) = 1250 Tage
+    # horizon_days = 20*252 = 5040 → 4 Chunks nötig
+    monkeypatch.setattr(mc_mod, "MAX_CELLS", 50_000_000)
     res = client.post(
         "/api/sim/montecarlo",
-        # 10000 paths × 5*252 = 12.6M cells × 2 assets = 25M (unter Limit)
-        # → mit großem Horizont über Limit erzwingen:
         json={"selection": {"scope": "portfolio"}, "horizon_years": 20, "n_paths": 20000, "seed": 1},
     )
     body = res.json()
-    # erwartet: error gesetzt
-    assert body["error"] is not None
+    assert body["error"] is None
+    assert len(body["dates"]) > 0
+    assert body["stats"]["median_end"] > 0
+
+
+def test_mc_forced_single_day_chunks(client, monkeypatch):
+    """chunk_size=1 (MAX_CELLS winzig) — Ergebnis bleibt korrekt."""
+    import backend.sim.montecarlo as mc_mod
+    _fake_constant_returns(monkeypatch)
+    monkeypatch.setattr(mc_mod, "MAX_CELLS", 1)   # erzwingt Tages-Chunks
+    res = client.post(
+        "/api/sim/montecarlo",
+        json={"selection": {"scope": "portfolio"}, "horizon_years": 1, "n_paths": 200, "seed": 42},
+    )
+    body = res.json()
+    assert body["error"] is None
+    assert body["stats"]["start_value"] > 0
+    assert body["stats"]["median_end"] > 0
+    # P5 ≤ Median ≤ P95
+    assert body["stats"]["p5_end"] <= body["stats"]["median_end"] <= body["stats"]["p95_end"]
 
 
 def test_mc_sample_paths_count(client, monkeypatch):

@@ -42,49 +42,51 @@
       {@const quote = s ? store.prices[s.ticker] : null}
       <div class="card" animate:flip={{ duration: 150 }}>
         {#if s}
-          <span class="ticker">{s.ticker}</span>
-          <span class="name">{s.name}</span>
-          <span class="price" title={quote ? `Stand: ${quote.ts}` : "Noch kein Kurs — Klick „↻ Kurse“ im Header"}>
-            {#if quote}
-              {quote.price.toFixed(2)} <span class="ccy">{s.currency}</span>
-            {:else}
-              <span class="ccy">{s.currency}</span>
+          <div class="row1">
+            <span class="name" title={s.name}>{s.name}</span>
+            {#if avg !== null}
+              <span class="avg" class:up={avg >= 0} class:down={avg < 0}>
+                {avg >= 0 ? "+" : ""}{avg.toFixed(0)}%
+              </span>
             {/if}
-          </span>
-          {#if avg !== null}
-            <span class="avg" class:up={avg >= 0} class:down={avg < 0}>
-              {avg >= 0 ? "+" : ""}{avg.toFixed(0)}%
+          </div>
+          <div class="row2">
+            <span class="ticker">{s.ticker}</span>
+            <span class="price" title={quote ? `Stand: ${quote.ts}` : "Noch kein Kurs — Klick „↻ Kurse“ im Header"}>
+              {#if quote}
+                {quote.price.toFixed(2)} <span class="ccy">{s.currency}</span>
+              {:else}
+                <span class="ccy">{s.currency}</span>
+              {/if}
             </span>
-          {:else}
-            <span></span>
-          {/if}
-          <button
-            type="button"
-            class="info"
-            onclick={(e) => {
-              e.stopPropagation();
-              store.openStockModal(item.stock_id);
-            }}
-            aria-label="Analystenschätzungen"
-            title="Analystenschätzungen"
-          >ⓘ</button>
-          <button
-            type="button"
-            class="del"
-            onclick={(e) => {
-              e.stopPropagation();
-              confirmDelete(item.stock_id, s.ticker);
-            }}
-            aria-label="Aus Bibliothek löschen"
-            title="Aus Bibliothek löschen"
-          >✕</button>
+            <button
+              type="button"
+              class="info"
+              onclick={(e) => {
+                e.stopPropagation();
+                store.openStockModal(item.stock_id);
+              }}
+              aria-label="Analystenschätzungen"
+              title="Analystenschätzungen"
+            >ⓘ</button>
+            <button
+              type="button"
+              class="del"
+              onclick={(e) => {
+                e.stopPropagation();
+                confirmDelete(item.stock_id, s.ticker);
+              }}
+              aria-label="Aus Bibliothek löschen"
+              title="Aus Bibliothek löschen"
+            >✕</button>
+          </div>
         {:else}
-          <span class="ticker err">?</span>
-          <span class="name">unbekannt: {item.stock_id}</span>
-          <span></span>
-          <span></span>
-          <span></span>
-          <span></span>
+          <div class="row1">
+            <span class="name">unbekannt: {item.stock_id}</span>
+          </div>
+          <div class="row2">
+            <span class="ticker err">?</span>
+          </div>
         {/if}
       </div>
     {/each}
@@ -130,10 +132,9 @@
     min-height: 8rem;
   }
   .card {
-    display: grid;
-    grid-template-columns: 5.5rem 1fr 5rem 2.6rem 1.4rem 1.4rem;
-    gap: 0.35rem;
-    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
     padding: 0.4rem 0.6rem;
     background: #1b2029;
     border: 1px solid #262c36;
@@ -145,28 +146,42 @@
   .card:active {
     cursor: grabbing;
   }
+  .row1 {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.4rem;
+    align-items: baseline;
+  }
+  .row2 {
+    display: grid;
+    grid-template-columns: minmax(0, auto) 1fr 1.4rem 1.4rem;
+    gap: 0.4rem;
+    align-items: center;
+  }
   .ticker {
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
     color: #66d9a8;
-    font-size: 0.9rem;
+    font-size: 0.78rem;
   }
   .ticker.err {
     color: #ff6b6b;
   }
   .name {
     color: #e6e6e6;
-    font-size: 0.9rem;
+    font-size: 0.92rem;
+    font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    min-width: 0;
   }
   .ccy {
     color: #7a818a;
-    font-size: 0.75rem;
+    font-size: 0.72rem;
   }
   .price {
     color: #e6e6e6;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
     text-align: right;
     overflow: hidden;

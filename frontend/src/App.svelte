@@ -7,7 +7,7 @@
   import AnalystModal from "./AnalystModal.svelte";
   import AddStockModal from "./AddStockModal.svelte";
   import ScenariosModal from "./ScenariosModal.svelte";
-  import SimPanel from "./SimPanel.svelte";
+  import MidPanel from "./MidPanel.svelte";
   import QuotesTicker from "./QuotesTicker.svelte";
 
   type Pane = "lib" | "sim" | "work";
@@ -75,7 +75,7 @@
   {:else}
     <div class="layout" data-pane={mobilePane}>
       <div class="pane lib"><Library /></div>
-      <div class="pane sim"><SimPanel /></div>
+      <div class="pane sim"><MidPanel /></div>
       <div class="pane work"><Workspace /></div>
     </div>
   {/if}

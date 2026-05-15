@@ -12,7 +12,14 @@
           "name": "NVIDIA",
           "currency": "USD",
           "asset_class": "stock",
-          "analyst_estimates": []
+          "analyst_estimates": [
+            {
+              "id": "est_yahoo_stk_nvda",
+              "date": "2026-05-15",
+              "growth_pct": 14.51,
+              "source": "Yahoo Analysten-Konsens"
+            }
+          ]
         },
         {
           "id": "stk_msft",
@@ -33,6 +40,12 @@
               "source": "gfhdh",
               "id": "est_e5f4e2ad",
               "date": "2026-05-11"
+            },
+            {
+              "id": "est_yahoo_stk_msft",
+              "date": "2026-05-14",
+              "growth_pct": 37.85,
+              "source": "Yahoo Analysten-Konsens"
             }
           ]
         },
@@ -43,7 +56,14 @@
           "name": "Apple",
           "currency": "USD",
           "asset_class": "stock",
-          "analyst_estimates": []
+          "analyst_estimates": [
+            {
+              "id": "est_yahoo_stk_aapl",
+              "date": "2026-05-15",
+              "growth_pct": 2.37,
+              "source": "Yahoo Analysten-Konsens"
+            }
+          ]
         },
         {
           "id": "stk_585df38f",
@@ -52,7 +72,14 @@
           "name": "Advanced Micro Devices, Inc.",
           "currency": "USD",
           "asset_class": "stock",
-          "analyst_estimates": []
+          "analyst_estimates": [
+            {
+              "id": "est_yahoo_stk_585df38f",
+              "date": "2026-05-12",
+              "growth_pct": -3.0,
+              "source": "Yahoo Analysten-Konsens"
+            }
+          ]
         }
       ]
     },
@@ -68,7 +95,14 @@
           "name": "SAP SE",
           "currency": "EUR",
           "asset_class": "stock",
-          "analyst_estimates": []
+          "analyst_estimates": [
+            {
+              "id": "est_yahoo_stk_sap",
+              "date": "2026-05-14",
+              "growth_pct": 52.02,
+              "source": "Yahoo Analysten-Konsens"
+            }
+          ]
         },
         {
           "id": "stk_siemens",
@@ -77,7 +111,14 @@
           "name": "Siemens AG",
           "currency": "EUR",
           "asset_class": "stock",
-          "analyst_estimates": []
+          "analyst_estimates": [
+            {
+              "id": "est_yahoo_stk_siemens",
+              "date": "2026-05-15",
+              "growth_pct": 4.22,
+              "source": "Yahoo Analysten-Konsens"
+            }
+          ]
         }
       ]
     },
@@ -104,7 +145,14 @@
       "name": "Harmonic Drive Systems Inc.",
       "currency": "JPY",
       "asset_class": "stock",
-      "analyst_estimates": []
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_82e2c7f0",
+          "date": "2026-05-15",
+          "growth_pct": -32.25,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
     },
     {
       "id": "stk_dbe22222",
@@ -112,6 +160,325 @@
       "ticker": "9962.T",
       "name": "MISUMI Group Inc.",
       "currency": "JPY",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_dbe22222",
+          "date": "2026-05-12",
+          "growth_pct": 8.0,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_8e5df838",
+      "type": "stock",
+      "ticker": "CELH",
+      "name": "Celsius Holdings, Inc.",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_8e5df838",
+          "date": "2026-05-12",
+          "growth_pct": 109.03,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_006a3daa",
+      "type": "stock",
+      "ticker": "6268.T",
+      "name": "Nabtesco Corporation",
+      "currency": "JPY",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_006a3daa",
+          "date": "2026-05-15",
+          "growth_pct": -9.2,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_b15a68ab",
+      "type": "stock",
+      "ticker": "ABBN.SW",
+      "name": "ABB Ltd",
+      "currency": "CHF",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_b15a68ab",
+          "date": "2026-05-15",
+          "growth_pct": -12.38,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_c1ef0903",
+      "type": "stock",
+      "ticker": "6954.T",
+      "name": "Fanuc Corporation",
+      "currency": "JPY",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_c1ef0903",
+          "date": "2026-05-15",
+          "growth_pct": -12.65,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_f4ab805f",
+      "type": "stock",
+      "ticker": "ROK",
+      "name": "Rockwell Automation, Inc.",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_f4ab805f",
+          "date": "2026-05-15",
+          "growth_pct": 0.69,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_62909fbd",
+      "type": "stock",
+      "ticker": "TSLA",
+      "name": "Tesla, Inc.",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_62909fbd",
+          "date": "2026-05-15",
+          "growth_pct": -7.0,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_c8e9c029",
+      "type": "stock",
+      "ticker": "AMZN",
+      "name": "Amazon.com, Inc.",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_c8e9c029",
+          "date": "2026-05-15",
+          "growth_pct": 16.59,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_493f1e6c",
+      "type": "stock",
+      "ticker": "6506.T",
+      "name": "YASKAWA Electric Corporation",
+      "currency": "JPY",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_493f1e6c",
+          "date": "2026-05-15",
+          "growth_pct": -13.32,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_c1e4db76",
+      "type": "stock",
+      "ticker": "FB",
+      "name": "ProShares S&P 500 Dynamic Daily Buffer ETF",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": []
+    },
+    {
+      "id": "stk_150ec3a7",
+      "type": "stock",
+      "ticker": "META",
+      "name": "Meta Platforms, Inc.",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_150ec3a7",
+          "date": "2026-05-15",
+          "growth_pct": 33.68,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_59b80e1f",
+      "type": "stock",
+      "ticker": "BYDDF",
+      "name": "BYD Company Limited",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_59b80e1f",
+          "date": "2026-05-15",
+          "growth_pct": 74.47,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_e066a99a",
+      "type": "stock",
+      "ticker": "VOW.DE",
+      "name": "Volkswagen AG",
+      "currency": "EUR",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_e066a99a",
+          "date": "2026-05-15",
+          "growth_pct": 38.12,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_1ee57711",
+      "type": "stock",
+      "ticker": "BMW.DE",
+      "name": "Bayerische Motoren Werke Aktiengesellschaft",
+      "currency": "EUR",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_1ee57711",
+          "date": "2026-05-15",
+          "growth_pct": 19.26,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "grp_6d327b2d",
+      "type": "group",
+      "name": "Sin Stock",
+      "children": []
+    },
+    {
+      "id": "stk_8e3e2073",
+      "type": "stock",
+      "ticker": "BUD",
+      "name": "Anheuser-Busch InBev SA/NV",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_8e3e2073",
+          "date": "2026-05-15",
+          "growth_pct": 14.85,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_abed9199",
+      "type": "stock",
+      "ticker": "KO",
+      "name": "The Coca-Cola Company",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_abed9199",
+          "date": "2026-05-15",
+          "growth_pct": 6.65,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_979a08c3",
+      "type": "stock",
+      "ticker": "PM",
+      "name": "Philip Morris International Inc.",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_979a08c3",
+          "date": "2026-05-15",
+          "growth_pct": 0.15,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_a7c06bd0",
+      "type": "stock",
+      "ticker": "MCD",
+      "name": "McDonald's Corporation",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_a7c06bd0",
+          "date": "2026-05-15",
+          "growth_pct": 20.45,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_550fa8c5",
+      "type": "stock",
+      "ticker": "DSY.PA",
+      "name": "Dassault Systèmes SE",
+      "currency": "EUR",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_550fa8c5",
+          "date": "2026-05-15",
+          "growth_pct": 16.87,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_7d91ae8e",
+      "type": "stock",
+      "ticker": "ADS.DE",
+      "name": "adidas AG",
+      "currency": "EUR",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_7d91ae8e",
+          "date": "2026-05-15",
+          "growth_pct": 36.39,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
+    },
+    {
+      "id": "stk_f4c19504",
+      "type": "stock",
+      "ticker": "PVH.DU",
+      "name": "PVH Corp",
+      "currency": "EUR",
       "asset_class": "stock",
       "analyst_estimates": []
     }

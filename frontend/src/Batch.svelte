@@ -20,6 +20,16 @@
   let nameDraft = $state(batch.name);
   let paletteOpen = $state(false);
 
+  const COLLAPSE_KEY = `stoex.batch.collapsed:${batch.id}`;
+  let collapsed = $state(
+    typeof localStorage !== "undefined" && localStorage.getItem(COLLAPSE_KEY) === "1",
+  );
+  $effect(() => {
+    if (typeof localStorage === "undefined") return;
+    if (collapsed) localStorage.setItem(COLLAPSE_KEY, "1");
+    else localStorage.removeItem(COLLAPSE_KEY);
+  });
+
   function items() {
     return store.batchDndItems[batch.id] ?? [];
   }
@@ -112,8 +122,15 @@
   }
 </script>
 
-<section class="batch" style:--c={batch.color}>
+<section class="batch" class:collapsed style:--c={batch.color}>
   <header>
+    <button
+      type="button"
+      class="collapse"
+      onclick={() => (collapsed = !collapsed)}
+      aria-expanded={!collapsed}
+      title={collapsed ? "Aufklappen" : "Zuklappen"}
+    >{collapsed ? "▸" : "▾"}</button>
     <span class="dot" aria-hidden="true"></span>
     {#if editingName}
       <input
@@ -151,13 +168,35 @@
         ★ {rec.toFixed(1)}
       </span>
     {/if}
-    <span class="sum" class:stressed={stress !== 0} title="Summe in EUR (mit Stress)">
-      {fmtEur(store.stressedBatchValueEur(batch))}
+    {#if collapsed && aggregate.data.kgv_trailing !== null && aggregate.data.kgv_trailing !== undefined}
+      {@const cov = aggregate.coverage.kgv_trailing}
+      <span
+        class="metric-chip"
+        title={`Ø KGV (trail.), EUR-gewichtet · ${cov?.present ?? 0}/${aggregate.total_holdings} Holdings`}
+      >
+        KGV {formatValue("kgv_trailing", aggregate.data.kgv_trailing)}
+      </span>
+    {/if}
+    {#if collapsed && aggregate.data.net_margin !== null && aggregate.data.net_margin !== undefined}
+      {@const nm = aggregate.data.net_margin as number}
+      {@const cov = aggregate.coverage.net_margin}
+      <span
+        class="metric-chip"
+        class:up={nm > 0}
+        class:down={nm < 0}
+        title={`Ø Nettomarge, EUR-gewichtet · ${cov?.present ?? 0}/${aggregate.total_holdings} Holdings`}
+      >
+        NM {formatValue("net_margin", nm)}
+      </span>
+    {/if}
+    <span class="sum" class:stressed={stress !== 0} title="Summe Batch-Wert in EUR (mit Stress)">
+      Σ {fmtEur(store.stressedBatchValueEur(batch))}
     </span>
     <button class="icon" title="Farbe" onclick={() => (paletteOpen = !paletteOpen)}>🎨</button>
     <button class="icon danger" title="Löschen" onclick={confirmDelete}>✕</button>
   </header>
 
+  {#if !collapsed}
   <div class="stress-row" class:active={stress !== 0}>
     <span class="stress-label" title="Stress-Schock auf diesen Batch in %">Stress</span>
     <input
@@ -273,47 +312,50 @@
       {@const avg = store.averageGrowth(item.stock_id)}
       <div class="holding" animate:flip={{ duration: 150 }}>
         {#if s}
-          <span class="ticker">{s.ticker}</span>
-          <span class="name-text">
-            {s.name}
+          <div class="row1">
+            <span class="name-text" title={s.name}>{s.name}</span>
             {#if avg !== null}
               <span class="avg-badge" class:up={avg >= 0} class:down={avg < 0}>
                 {avg >= 0 ? "+" : ""}{avg.toFixed(0)}%
               </span>
             {/if}
-          </span>
-          <input
-            type="number"
-            class="qty"
-            min="0"
-            step="any"
-            value={qty}
-            oninput={(e) => onQuantityChange(item.stock_id, e)}
-            aria-label="Stückzahl"
-          />
-          <span
-            class="eur"
-            class:stressed={stress !== 0}
-            title={`Kurs: ${store.prices[s.ticker]?.price.toFixed(2) ?? "—"} ${s.currency}${stress !== 0 ? ` · base: ${fmtEur(store.holdingValueEur(item.stock_id, qty), true)}` : ""}`}
-          >
-            {fmtEur(store.stressedHoldingValueEur(batch.id, item.stock_id, qty), true)}
-          </span>
-          <button
-            type="button"
-            class="info"
-            onclick={(e) => {
-              e.stopPropagation();
-              store.openStockModal(item.stock_id);
-            }}
-            aria-label="Analystenschätzungen"
-            title="Analystenschätzungen"
-          >ⓘ</button>
+          </div>
+          <div class="row2">
+            <span class="ticker">{s.ticker}</span>
+            <input
+              type="number"
+              class="qty"
+              min="0"
+              step="any"
+              value={qty}
+              oninput={(e) => onQuantityChange(item.stock_id, e)}
+              aria-label="Stückzahl"
+            />
+            <span
+              class="eur"
+              class:stressed={stress !== 0}
+              title={`Kurs: ${store.prices[s.ticker]?.price.toFixed(2) ?? "—"} ${s.currency}${stress !== 0 ? ` · base: ${fmtEur(store.holdingValueEur(item.stock_id, qty), true)}` : ""}`}
+            >
+              {fmtEur(store.stressedHoldingValueEur(batch.id, item.stock_id, qty), true)}
+            </span>
+            <button
+              type="button"
+              class="info"
+              onclick={(e) => {
+                e.stopPropagation();
+                store.openStockModal(item.stock_id);
+              }}
+              aria-label="Analystenschätzungen"
+              title="Analystenschätzungen"
+            >ⓘ</button>
+          </div>
         {:else}
-          <span class="ticker err">?</span>
-          <span class="name-text">unbekannt: {item.stock_id}</span>
-          <span></span>
-          <span></span>
-          <span></span>
+          <div class="row1">
+            <span class="name-text">unbekannt: {item.stock_id}</span>
+          </div>
+          <div class="row2">
+            <span class="ticker err">?</span>
+          </div>
         {/if}
       </div>
     {/each}
@@ -321,6 +363,7 @@
       <p class="empty">Aktien hierher ziehen</p>
     {/if}
   </div>
+  {/if}
 </section>
 
 <style>
@@ -342,7 +385,40 @@
   header {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.5rem;
+  }
+  .collapse {
+    background: none;
+    border: 1px solid transparent;
+    color: #a8b0bb;
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 0 0.3rem;
+    font-size: 0.85rem;
+    line-height: 1.2;
+    flex-shrink: 0;
+  }
+  .collapse:hover {
+    background: #1c2129;
+    border-color: #2a2e36;
+  }
+  .metric-chip {
+    color: #e6e6e6;
+    font-size: 0.78rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    background: #11141a;
+    border-radius: 999px;
+    padding: 0.1rem 0.55rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .metric-chip.up { color: #66d9a8; }
+  .metric-chip.down { color: #ff8a8a; }
+  .batch.collapsed {
+    padding-bottom: 0.6rem;
   }
   .dot {
     width: 0.6rem;
@@ -382,10 +458,13 @@
   }
   .sum {
     color: #e6e6e6;
-    font-size: 0.85rem;
-    font-weight: 500;
+    font-size: 0.82rem;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
-    padding: 0 0.3rem;
+    background: #11141a;
+    border: 1px solid #2a2e36;
+    border-radius: 999px;
+    padding: 0.1rem 0.65rem;
   }
   .analyst-avg {
     color: #e6e6e6;
@@ -507,10 +586,9 @@
     background: #11141a;
   }
   .holding {
-    display: grid;
-    grid-template-columns: 5.5rem 1fr 5rem 5.5rem 1.6rem;
-    gap: 0.5rem;
-    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
     padding: 0.35rem 0.55rem;
     background: #1b2029;
     border: 1px solid #262c36;
@@ -522,20 +600,34 @@
   .holding:active {
     cursor: grabbing;
   }
+  .row1 {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.4rem;
+    align-items: baseline;
+  }
+  .row2 {
+    display: grid;
+    grid-template-columns: minmax(0, auto) 5rem 1fr 1.6rem;
+    gap: 0.5rem;
+    align-items: center;
+  }
   .ticker {
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
     color: #66d9a8;
-    font-size: 0.9rem;
+    font-size: 0.78rem;
   }
   .ticker.err {
     color: #ff6b6b;
   }
   .name-text {
     color: #e6e6e6;
-    font-size: 0.9rem;
+    font-size: 0.92rem;
+    font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    min-width: 0;
   }
   .qty {
     background: #0f1115;
@@ -565,7 +657,6 @@
     border-radius: 999px;
     font-size: 0.7rem;
     font-weight: 500;
-    margin-left: 0.4rem;
     font-variant-numeric: tabular-nums;
   }
   .avg-badge.up {

@@ -8,9 +8,10 @@
   import AddStockModal from "./AddStockModal.svelte";
   import ScenariosModal from "./ScenariosModal.svelte";
   import MidPanel from "./MidPanel.svelte";
+  import MarketPulse from "./MarketPulse.svelte";
   import QuotesTicker from "./QuotesTicker.svelte";
 
-  type Pane = "lib" | "sim" | "work";
+  type Pane = "pulse" | "lib" | "sim" | "work";
   let mobilePane = $state<Pane>("work");
 
   onMount(() => {
@@ -60,6 +61,7 @@
       {store.refreshingFundamentals ? "⟳ lädt…" : "↻ Fundamentals"}
     </button>
     <div class="mobile-tabs" role="tablist" aria-label="Ansicht">
+      <button class:active={mobilePane === "pulse"} onclick={() => (mobilePane = "pulse")}>Markt</button>
       <button class:active={mobilePane === "lib"} onclick={() => (mobilePane = "lib")}>Bib</button>
       <button class:active={mobilePane === "sim"} onclick={() => (mobilePane = "sim")}>Sim</button>
       <button class:active={mobilePane === "work"} onclick={() => (mobilePane = "work")}>Batches</button>
@@ -74,6 +76,7 @@
     <p class="loading">Lade…</p>
   {:else}
     <div class="layout" data-pane={mobilePane}>
+      <div class="pane pulse"><MarketPulse /></div>
       <div class="pane lib"><Library /></div>
       <div class="pane sim"><MidPanel /></div>
       <div class="pane work"><Workspace /></div>
@@ -109,7 +112,7 @@
     display: flex;
     flex-direction: column;
     height: 100vh;
-    max-width: 1700px;
+    max-width: 1900px;
     margin: 0 auto;
     padding: 0.75rem;
     gap: 0.75rem;
@@ -226,11 +229,16 @@
     color: #7a818a;
     padding: 1rem;
   }
-  /* Default: 3 Spalten — Library | Sim (Mitte) | Batches */
+  /* Default >=1300px: 4 Spalten — Marktampel | Library | Sim/Dashboard | Batches */
   .layout {
     flex: 1;
     display: grid;
-    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(320px, 420px);
+    grid-template-columns:
+      minmax(180px, 220px)
+      minmax(220px, 280px)
+      minmax(0, 1fr)
+      minmax(320px, 420px);
+    grid-template-areas: "pulse lib sim work";
     gap: 0.75rem;
     min-height: 0;
   }
@@ -240,18 +248,34 @@
     min-width: 0;
     overflow-y: auto;
   }
+  .pane.pulse { grid-area: pulse; }
+  .pane.lib { grid-area: lib; }
+  .pane.sim { grid-area: sim; }
+  .pane.work { grid-area: work; }
 
-  /* Mittlere Breite: Library bleibt, Sim+Batches in einer Spalte gestapelt */
-  @media (max-width: 1099px) {
+  /* Medium 900–1299px: Marktampel + Library stacked links, Sim + Batches rechts */
+  @media (max-width: 1299px) {
+    .layout {
+      grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(320px, 420px);
+      grid-template-rows: minmax(0, auto) minmax(0, 1fr);
+      grid-template-areas:
+        "pulse sim work"
+        "lib   sim work";
+    }
+    .pane.pulse { max-height: 280px; }
+  }
+
+  /* Kleiner Medium 720–899px: pulse + lib stacked, sim und work in Spalte 2 stacked */
+  @media (max-width: 899px) {
     .layout {
       grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
       grid-template-areas:
-        "lib sim"
-        "lib work";
+        "pulse sim"
+        "lib   sim"
+        "lib   work";
     }
-    .pane.lib { grid-area: lib; }
-    .pane.sim { grid-area: sim; }
-    .pane.work { grid-area: work; }
+    .pane.pulse { max-height: 240px; }
   }
 
   /* Schmal: nur ein Pane sichtbar, gesteuert über Tabs */
@@ -261,9 +285,11 @@
     }
     .layout {
       grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
       grid-template-areas: "main";
     }
-    .pane { grid-area: main; display: none; }
+    .pane { grid-area: main; display: none; max-height: none; }
+    .layout[data-pane="pulse"] .pane.pulse { display: block; }
     .layout[data-pane="lib"] .pane.lib { display: block; }
     .layout[data-pane="sim"] .pane.sim { display: block; }
     .layout[data-pane="work"] .pane.work { display: block; }

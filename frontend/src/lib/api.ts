@@ -23,6 +23,7 @@ import type {
   StocksResponse,
   FundamentalsResponse,
   FundamentalsEntry,
+  MarketIndicators,
 } from "../types";
 
 async function jsonOrThrow<T>(res: Response): Promise<T> {
@@ -140,4 +141,10 @@ export const api = {
     const res = await fetch(`/api/scenarios/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
   },
+
+  // Marktindikatoren
+  getMarketIndicators: (forceRefresh = false) =>
+    fetch(`/api/market/indicators${forceRefresh ? "?force_refresh=true" : ""}`).then((r) =>
+      jsonOrThrow<MarketIndicators>(r),
+    ),
 };

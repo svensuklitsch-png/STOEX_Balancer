@@ -9,6 +9,7 @@ import type {
   GroupIn,
   GroupNode,
   Holding,
+  MarketIndicators,
   Portfolio,
   PricesResponse,
   Quote,
@@ -49,6 +50,9 @@ function createStore() {
   /** Fundamentaldaten pro Ticker (KGV, ROE, …). Nur manuell refresht. */
   let fundamentals = $state<Record<string, FundamentalsEntry>>({});
   let refreshingFundamentals = $state(false);
+  /** Marktindikatoren (Fear & Greed, VIX, Indizes). 15-min TTL im Backend. */
+  let marketIndicators = $state<MarketIndicators | null>(null);
+  let refreshingMarket = $state(false);
 
   const stockIndex = $derived(buildStockIndex(tree));
 
@@ -73,6 +77,20 @@ function createStore() {
       error = (e as Error).message;
     } finally {
       loading = false;
+    }
+    // Marktindikatoren im Hintergrund — blockiert nicht den initial render.
+    void loadMarketIndicators(false);
+  }
+
+  async function loadMarketIndicators(forceRefresh = false): Promise<void> {
+    refreshingMarket = true;
+    try {
+      marketIndicators = await api.getMarketIndicators(forceRefresh);
+    } catch (e) {
+      // Quelle-Ausfall darf den Rest nicht killen — nur loggen.
+      console.warn("market indicators load failed:", (e as Error).message);
+    } finally {
+      refreshingMarket = false;
     }
   }
 
@@ -549,6 +567,13 @@ function createStore() {
     refreshFundamentals,
     refreshFundamentalsOne,
     getFundamentals,
+    get marketIndicators() {
+      return marketIndicators;
+    },
+    get refreshingMarket() {
+      return refreshingMarket;
+    },
+    loadMarketIndicators,
   };
 }
 

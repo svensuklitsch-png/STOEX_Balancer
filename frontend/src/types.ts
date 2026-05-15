@@ -341,3 +341,37 @@ export interface ScenarioPatch {
   color?: string;
   shocks?: Record<string, number>;
 }
+
+/** Marktindikatoren — Fear & Greed, VIX, Indizes. */
+export interface FngEntry {
+  value: number | null;
+  rating: string | null;
+  ts: string | null;
+  previous_close?: number | null;
+  stale?: boolean;
+  error?: string;
+}
+
+export interface VixEntry {
+  value: number | null;
+  change_pct: number | null;
+  ts: string | null;
+  stale?: boolean;
+  error?: string;
+}
+
+export interface IndexEntry {
+  label: string;
+  ticker: string;
+  value: number | null;
+  change_pct: number | null;
+  ts: string | null;
+}
+
+export interface MarketIndicators {
+  cnn_fng: FngEntry;
+  crypto_fng: FngEntry;
+  vix: VixEntry;
+  indizes: Record<"dax" | "sp500" | "ndx", IndexEntry> & { stale?: boolean; error?: string };
+  as_of: string;
+}

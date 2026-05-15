@@ -8,6 +8,35 @@
 
   const PALETTE = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#06b6d4", "#3b82f6", "#a855f7", "#ec4899"];
 
+  interface Template {
+    id: string;
+    name: string;
+    desc: string;
+    shockPct: number;
+    color: string;
+  }
+  const TEMPLATES: Template[] = [
+    { id: "tpl_krise2008", name: "Finanzkrise 2008",   desc: "S&P 500 −57 % (Sep 2008 – Feb 2009)",   shockPct: -50, color: "#ef4444" },
+    { id: "tpl_covid2020", name: "COVID-Crash 2020",   desc: "S&P 500 −34 % (Feb – Mar 2020)",         shockPct: -34, color: "#f97316" },
+    { id: "tpl_dotcom",    name: "Dot-Com-Blase 2000", desc: "NASDAQ −78 % Peak-to-Trough (2000–2002)", shockPct: -70, color: "#a855f7" },
+    { id: "tpl_bull",      name: "Bull-Markt +30 %",   desc: "Starkes Erholungsjahr (z.B. 2023: +26 %)", shockPct: 30, color: "#22c55e" },
+  ];
+
+  function applyTemplate(tpl: Template) {
+    const batches = store.portfolio.batches;
+    if (batches.length === 0) {
+      info = "Kein Batch im Portfolio – zuerst Batches anlegen.";
+      return;
+    }
+    const map: Record<string, number> = {};
+    for (const b of batches) map[b.id] = tpl.shockPct;
+    store.setAllStress(map);
+    newName = tpl.name;
+    newColor = tpl.color;
+    info = `"${tpl.name}" angewendet (${tpl.shockPct > 0 ? "+" : ""}${tpl.shockPct} % auf alle Batches). Namen oben anpassen und speichern.`;
+    err = null;
+  }
+
   let newName = $state("");
   let newColor = $state<string>(PALETTE[0]);
   let saving = $state(false);
@@ -155,6 +184,25 @@
       <h2 id="sc-title">Szenarien</h2>
       <button class="close" onclick={onClose} aria-label="Schließen">✕</button>
     </header>
+
+    <section class="templates">
+      <h3>Vorlagen</h3>
+      <ul class="tpl-list">
+        {#each TEMPLATES as tpl (tpl.id)}
+          <li class="tpl-item">
+            <span class="tpl-sw" style:background={tpl.color}></span>
+            <div class="tpl-main">
+              <span class="tpl-name">{tpl.name}</span>
+              <span class="tpl-desc">{tpl.desc}</span>
+            </div>
+            <span class="tpl-pct" class:up={tpl.shockPct > 0} class:down={tpl.shockPct < 0}>
+              {tpl.shockPct > 0 ? "+" : ""}{tpl.shockPct} %
+            </span>
+            <button class="ghost small" onclick={() => applyTemplate(tpl)}>Anwenden</button>
+          </li>
+        {/each}
+      </ul>
+    </section>
 
     <section class="list">
       <h3>Gespeichert</h3>
@@ -466,4 +514,30 @@
     background: #1a2f24; color: #66d9a8; border: 1px solid #2a3a32;
     padding: 0.4rem 0.6rem; border-radius: 5px; font-size: 0.85rem; margin: 0;
   }
+
+  /* Templates */
+  .tpl-list {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; gap: 0.3rem;
+  }
+  .tpl-item {
+    display: grid;
+    grid-template-columns: 0.3rem 1fr auto auto;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.45rem 0.6rem;
+    background: #11141a;
+    border-radius: 5px;
+  }
+  .tpl-sw { width: 0.3rem; height: 2rem; border-radius: 2px; }
+  .tpl-main { display: flex; flex-direction: column; gap: 0.1rem; }
+  .tpl-name { color: #e6e6e6; font-weight: 500; font-size: 0.9rem; }
+  .tpl-desc { color: #6b7280; font-size: 0.75rem; }
+  .tpl-pct {
+    font-size: 1rem; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    min-width: 4.5rem; text-align: right;
+  }
+  .tpl-pct.up { color: #66d9a8; }
+  .tpl-pct.down { color: #ff8a8a; }
 </style>

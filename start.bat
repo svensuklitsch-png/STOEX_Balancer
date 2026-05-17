@@ -1,34 +1,38 @@
 @echo off
-REM Startet Backend (Port 8765) + Frontend (Port 5173) jeweils in eigenem Fenster
-REM und oeffnet die App im Standard-Browser.
-
 cd /d "%~dp0"
 
 if not exist ".venv\Scripts\python.exe" (
-    echo [FEHLER] .venv nicht gefunden. Erst einrichten:
-    echo     py -3.9 -m venv .venv
-    echo     .venv\Scripts\python.exe -m pip install -e ".[dev]"
+    echo [FEHLER] Python-Umgebung fehlt. Bitte zuerst setup.bat ausfuehren.
     pause
     exit /b 1
 )
 
-if not exist "frontend\node_modules" (
-    echo [FEHLER] frontend\node_modules nicht gefunden. Erst einrichten:
-    echo     cd frontend ^&^& npm install
-    pause
-    exit /b 1
+if not exist "frontend\dist\index.html" (
+    echo [INFO] Frontend-Build nicht gefunden, wird jetzt erstellt...
+    if not exist "frontend\node_modules" (
+        echo [FEHLER] Node-Module fehlen. Bitte zuerst setup.bat ausfuehren.
+        pause
+        exit /b 1
+    )
+    cd frontend
+    npm run build
+    cd /d "%~dp0"
+    if errorlevel 1 (
+        echo [FEHLER] Frontend-Build fehlgeschlagen.
+        pause
+        exit /b 1
+    )
 )
 
-start "stoex backend"  cmd /k ".venv\Scripts\python.exe -m uvicorn backend.app:app --reload --port 8765"
-start "stoex frontend" cmd /k "cd frontend && npm run dev"
+start "stoex_balancer" cmd /k ".venv\Scripts\python.exe -m uvicorn backend.app:app --port 8765 --host 0.0.0.0"
 
 echo Warte auf Server-Start...
-timeout /t 4 /nobreak >nul
+timeout /t 3 /nobreak >nul
 
-start "" http://localhost:5173/
+start "" http://localhost:8765/
 
 echo.
-echo Backend:  http://127.0.0.1:8765/api/health
-echo Frontend: http://localhost:5173
+echo stoex_balancer laeuft auf http://localhost:8765
+echo Vom Handy (Tailscale): http://%COMPUTERNAME%:8765
 echo.
-echo Zum Stoppen: die beiden Server-Fenster schliessen (oder Strg+C).
+echo Zum Stoppen: das Server-Fenster schliessen.

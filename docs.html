@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>stoex_balancer — Dokumentation</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0d1117;
+    --bg2:       #0f1318;
+    --bg3:       #161a21;
+    --border:    #1e2430;
+    --border2:   #2a3040;
+    --text:      #c8d0db;
+    --text2:     #8a9099;
+    --text3:     #5a6170;
+    --accent:    #1d4ed8;
+    --accent2:   #2563eb;
+    --green:     #16a34a;
+    --red:       #dc2626;
+    --yellow:    #fbbf24;
+    --cyan:      #06b6d4;
+    --sidebar-w: 260px;
+    --font:      -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono:      "Cascadia Code", "Fira Code", "Consolas", monospace;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.7;
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* ── Sidebar ── */
+  nav {
+    width: var(--sidebar-w);
+    flex-shrink: 0;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 1.5rem 0;
+  }
+
+  nav .logo {
+    padding: 0 1.25rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0.75rem;
+  }
+  nav .logo h1 {
+    font-size: 1rem;
+    color: var(--text);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  nav .logo span { color: var(--accent2); }
+  nav .logo p { font-size: 0.72rem; color: var(--text3); margin-top: 0.2rem; }
+
+  nav ul { list-style: none; }
+  nav li a {
+    display: block;
+    padding: 0.28rem 1.25rem;
+    color: var(--text2);
+    text-decoration: none;
+    font-size: 0.82rem;
+    border-left: 2px solid transparent;
+    transition: color 0.12s, border-color 0.12s, background 0.12s;
+  }
+  nav li a:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  nav li a.section {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--text3);
+    padding-top: 1rem;
+    padding-bottom: 0.2rem;
+    cursor: default;
+  }
+  nav li a.section:hover { background: none; }
+  nav li a.sub { padding-left: 2rem; font-size: 0.78rem; }
+
+  /* ── Main ── */
+  main {
+    flex: 1;
+    min-width: 0;
+    padding: 3rem 4rem 6rem;
+    max-width: 900px;
+  }
+
+  @media (max-width: 900px) {
+    main { padding: 2rem 1.5rem 4rem; }
+    nav { display: none; }
+    body { display: block; }
+  }
+
+  /* ── Typography ── */
+  h1 { font-size: 2rem; color: var(--text); font-weight: 700; letter-spacing: -0.03em; margin-bottom: 0.5rem; }
+  h2 {
+    font-size: 1.35rem; color: var(--text); font-weight: 600;
+    margin: 3rem 0 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 { font-size: 1rem; color: var(--text); font-weight: 600; margin: 1.75rem 0 0.5rem; }
+  h4 { font-size: 0.88rem; color: var(--text2); font-weight: 600; margin: 1.25rem 0 0.4rem; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  p { color: var(--text2); margin-bottom: 0.85rem; }
+  p:last-child { margin-bottom: 0; }
+  a { color: var(--accent2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  strong { color: var(--text); font-weight: 600; }
+  em { color: var(--yellow); font-style: normal; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.85em;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.1em 0.35em;
+    color: var(--cyan);
+  }
+
+  pre {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    overflow-x: auto;
+    margin: 0.75rem 0;
+    line-height: 1.55;
+    color: var(--text2);
+  }
+  pre .c  { color: var(--text3); }        /* comment */
+  pre .k  { color: #c792ea; }             /* keyword */
+  pre .s  { color: #c3e88d; }             /* string */
+  pre .n  { color: var(--cyan); }         /* number/constant */
+  pre .f  { color: var(--yellow); }       /* function */
+
+  /* ── Components ── */
+  .badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.1rem 0.45rem;
+    border-radius: 3px;
+    font-family: var(--mono);
+    vertical-align: middle;
+    margin-right: 0.25rem;
+  }
+  .badge.get    { background: #0d2e1a; color: #4ade80; border: 1px solid #16a34a; }
+  .badge.post   { background: #0d1f3c; color: #60a5fa; border: 1px solid #1d4ed8; }
+  .badge.put    { background: #2d1f08; color: #fbbf24; border: 1px solid #92400e; }
+  .badge.patch  { background: #2d1a08; color: #fb923c; border: 1px solid #9a3412; }
+  .badge.delete { background: #2d0f0f; color: #f87171; border: 1px solid #7f1d1d; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+    margin: 0.75rem 0;
+  }
+  thead tr { background: var(--bg3); }
+  th {
+    text-align: left;
+    padding: 0.55rem 0.75rem;
+    color: var(--text3);
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--border2);
+  }
+  td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.015); }
+
+  .info-box {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    margin: 0.75rem 0;
+  }
+  .info-box.note   { border-left: 3px solid var(--accent); }
+  .info-box.warn   { border-left: 3px solid var(--yellow); background: #1a1206; border-color: #7c4a12; }
+  .info-box.math   { border-left: 3px solid var(--cyan); font-family: var(--mono); font-size: 0.88rem; }
+  .info-box p, .info-box li { color: var(--text2); font-size: 0.85rem; }
+
+  .formula {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-left: 3px solid var(--cyan);
+    border-radius: 6px;
+    padding: 0.75rem 1rem;
+    margin: 0.6rem 0;
+    font-family: var(--mono);
+    font-size: 0.88rem;
+    color: var(--text);
+    line-height: 1.8;
+  }
+  .formula .comment { color: var(--text3); font-size: 0.82rem; }
+
+  .arch-diagram {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 1.25rem;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--text2);
+    line-height: 1.7;
+    white-space: pre;
+    overflow-x: auto;
+  }
+
+  ul, ol { padding-left: 1.4rem; color: var(--text2); margin-bottom: 0.75rem; }
+  li { margin-bottom: 0.2rem; font-size: 0.88rem; }
+  li strong { color: var(--text); }
+
+  .tag {
+    display: inline-block;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.75rem;
+    color: var(--text3);
+    font-family: var(--mono);
+    margin: 0.1rem;
+  }
+
+  .endpoint {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+    margin: 0.5rem 0;
+  }
+  .endpoint .path { color: var(--text); font-family: var(--mono); font-size: 0.88rem; }
+  .endpoint .desc { color: var(--text2); font-size: 0.82rem; margin-top: 0.2rem; }
+
+  .lead {
+    font-size: 1.05rem;
+    color: var(--text2);
+    line-height: 1.8;
+    margin-bottom: 1.25rem;
+  }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+  .version-bar {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+  .version-bar .chip {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    padding: 0.2rem 0.6rem;
+    font-size: 0.75rem;
+    color: var(--text3);
+  }
+  .version-bar .chip span { color: var(--text2); }
+</style>
+</head>
+<body>
+
+<!-- ─── Sidebar Navigation ─── -->
+<nav>
+  <div class="logo">
+    <h1><span>stoex</span>_balancer</h1>
+    <p>Technische Dokumentation v0.1</p>
+  </div>
+  <ul>
+    <li><a class="section" href="#">Übersicht</a></li>
+    <li><a href="#overview">Was ist stoex_balancer?</a></li>
+    <li><a href="#features">Funktionsumfang</a></li>
+    <li><a href="#quickstart">Schnellstart</a></li>
+
+    <li><a class="section" href="#">Benutzerführung</a></li>
+    <li><a href="#ui-layout">Layout & Navigation</a></li>
+    <li><a href="#ui-stocks">Aktien verwalten</a></li>
+    <li><a href="#ui-batches">Batches & Drag & Drop</a></li>
+    <li><a href="#ui-simulation">Simulation</a></li>
+    <li><a href="#ui-dashboard">Dashboard</a></li>
+    <li><a href="#ui-correlation">Korrelationsmatrix</a></li>
+
+    <li><a class="section" href="#">Technische Architektur</a></li>
+    <li><a href="#arch-overview">System-Übersicht</a></li>
+    <li><a href="#arch-files">Verzeichnisstruktur</a></li>
+    <li><a href="#arch-dataflow">Datenfluss</a></li>
+
+    <li><a class="section" href="#">Backend</a></li>
+    <li><a href="#api-endpoints">API-Endpunkte</a></li>
+    <li><a href="#api-data">Datenmodelle (JSON)</a></li>
+    <li><a href="#api-prices">Kursabfrage & FX</a></li>
+    <li><a href="#api-cache">SQLite-Cache</a></li>
+
+    <li><a class="section" href="#">Simulation — Mathematik</a></li>
+    <li><a href="#sim-historical">Historische Simulation</a></li>
+    <li><a href="#sim-gbm">Geometric Brownian Motion</a></li>
+    <li><a href="#sim-drift">Drift-Modelle</a></li>
+    <li><a href="#sim-distribution">Verteilungsmodelle</a></li>
+    <li><a href="#sim-volatility">Volatilitätsmodelle</a></li>
+    <li><a href="#sim-var">VaR & CVaR</a></li>
+    <li><a href="#sim-scenarios">Szenarien</a></li>
+    <li><a href="#sim-limits">Memory-Limits</a></li>
+
+    <li><a class="section" href="#">Korrelation</a></li>
+    <li><a href="#corr-math">Berechnung</a></li>
+    <li><a href="#corr-interp">Interpretation</a></li>
+
+    <li><a class="section" href="#">Frontend</a></li>
+    <li><a href="#fe-stack">Stack & Runes</a></li>
+    <li><a href="#fe-store">Store-Architektur</a></li>
+    <li><a href="#fe-components">Komponenten</a></li>
+    <li><a href="#fe-dnd">Drag & Drop</a></li>
+
+    <li><a class="section" href="#">Deployment</a></li>
+    <li><a href="#deploy-scripts">Setup & Start</a></li>
+    <li><a href="#deploy-tailscale">Tailscale (geplant)</a></li>
+  </ul>
+</nav>
+
+<!-- ─── Main Content ─── -->
+<main>
+
+  <!-- ════════════════════ ÜBERSICHT ════════════════════ -->
+  <h1>stoex_balancer</h1>
+  <p class="lead">
+    Portfolio-Analyse-Tool für aktive Investoren. Aktien per Drag&amp;Drop in Batches organisieren,
+    Stress-Szenarien durchspielen, Monte-Carlo-Simulationen starten und Korrelationsstrukturen
+    analysieren — alles lokal, kein Cloud-Abo.
+  </p>
+
+  <div class="version-bar">
+    <div class="chip">Backend <span>FastAPI 0.11 · Python 3.9+</span></div>
+    <div class="chip">Frontend <span>Svelte 5 · Vite</span></div>
+    <div class="chip">Kurse <span>yfinance (Yahoo Finance)</span></div>
+    <div class="chip">Persistenz <span>JSON-Dateien + SQLite-Cache</span></div>
+    <div class="chip">Version <span>0.1.0</span></div>
+  </div>
+
+  <h2 id="overview">Was ist stoex_balancer?</h2>
+  <p>
+    stoex_balancer ist ein persönliches Portfolio-Analyse-Werkzeug. Es läuft als lokaler
+    Webserver und ist über den Browser erreichbar — auch vom Smartphone aus, sobald Tailscale
+    eingerichtet ist.
+  </p>
+  <p>
+    Der Fokus liegt auf <strong>Risikoverständnis und Diversifikation</strong>:
+    Wie verhält sich mein Portfolio in einer Krise? Welche Aktien bewegen sich
+    gleichgerichtet? Was sagen tausende simulierte Zukunftsszenarien über mögliche Verluste?
+  </p>
+
+  <h2 id="features">Funktionsumfang</h2>
+  <table>
+    <thead><tr><th>Bereich</th><th>Feature</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Verwaltung</strong></td><td>Aktien &amp; Gruppen anlegen, yfinance-Probe, Ticker-Suche</td></tr>
+      <tr><td><strong>Portfolio</strong></td><td>Drag&amp;Drop in Batches (Move-Semantik), Stückzahlen, EUR-Werte, Live-FX</td></tr>
+      <tr><td><strong>Analystenschätzungen</strong></td><td>Manuelle Einträge + Auto-Konsens via Yahoo Finance, gewichteter Durchschnitt</td></tr>
+      <tr><td><strong>Stress-Slider</strong></td><td>Pro Batch: sofortige Schock-Simulation (−X %), Δ-Anzeige</td></tr>
+      <tr><td><strong>Historische Sim</strong></td><td>Reale EUR-Kurve, Max Drawdown, ann. Rendite, Volatilität, Zoom-Chart</td></tr>
+      <tr><td><strong>Monte Carlo</strong></td><td>GBM mit P5/P25/Median/P75/P95-Bändern, VaR, CVaR, Multi-Slot-Modellvergleich</td></tr>
+      <tr><td><strong>Szenarien</strong></td><td>Zeitvariable Drift-Schocks (Krise 2008, COVID, Dot-Com, Bull — oder eigene)</td></tr>
+      <tr><td><strong>Kombinierte Sim</strong></td><td>Schock + Szenario + Analystenwachstum gleichzeitig</td></tr>
+      <tr><td><strong>Fundamentaldaten</strong></td><td>KGV, KBV, ROE, Marge, β, Dividende, Sektor, Risk-Klasse via Yahoo</td></tr>
+      <tr><td><strong>Marktampel</strong></td><td>CNN Fear&amp;Greed, Crypto F&amp;G, VIX, DAX/SPX/NDX — 15-min TTL-Cache</td></tr>
+      <tr><td><strong>Dashboard</strong></td><td>Donut-Allokation, KPI-Strip, Batch-Streifen mit Risk-Mix</td></tr>
+      <tr><td><strong>Korrelationsmatrix</strong></td><td>Pearson-Korrelation aus Log-Renditen, SVG-Heatmap, Batch-Filter</td></tr>
+      <tr><td><strong>Multi-Portfolio</strong></td><td>Mehrere Portfolios anlegen, umbenennen, wechseln, exportieren/importieren</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="quickstart">Schnellstart</h2>
+  <h3>Ersteinrichtung (einmalig)</h3>
+  <pre>
+<span class="c"># Windows — Doppelklick auf setup.bat</span>
+<span class="c"># Oder manuell:</span>
+py -3 -m venv .venv
+.venv\Scripts\python.exe -m pip install -e ".[dev]"
+cd frontend &amp;&amp; npm install &amp;&amp; npm run build &amp;&amp; cd ..</pre>
+
+  <h3>App starten</h3>
+  <pre>
+<span class="c"># Doppelklick auf start.bat  — oder:</span>
+.venv\Scripts\python.exe -m uvicorn backend.app:app --port 8765 --host 0.0.0.0</pre>
+  <p>Browser öffnet sich automatisch auf <code>http://localhost:8765</code>.</p>
+
+  <h3>Backend-Tests</h3>
+  <pre>
+.venv\Scripts\python.exe -m pytest backend/tests -q</pre>
+  <p>Erwartetes Ergebnis: <strong>127 Tests grün</strong>.</p>
+
+
+  <!-- ════════════════════ BENUTZERFÜHRUNG ════════════════════ -->
+  <hr>
+  <h2 id="ui-layout">Layout &amp; Navigation</h2>
+  <p>
+    Die App hat ab 1300 px ein <strong>4-Spalten-Layout</strong>:
+  </p>
+  <div class="arch-diagram">
+┌──────────┬───────────┬──────────────────────┬────────────────┐
+│ Markt-   │ Library   │ MidPanel             │ Workspace      │
+│ ampel    │           │ ┌───────────��──────┐ │ (Batches)      │
+│          │ (alle     │ │ Simulation       │ │                │
+│ F&amp;G      │ Aktien)   │ │ Dashboard        │ │ Batch 1 ──── ▼ │
+│ VIX      │           │ │ Korrelation      │ │   AAPL  10 St. │
+│ Indizes  │ Drag&amp;Drop │ └──────────────────┘ │   MSFT   5 St. │
+│          │    ───►   │                      │                │
+│ 220px    │  240px    │  flex: 1 (Rest)      │  360px         │
+└──────────┴───────────┴──────────────────────┴────────────────┘</div>
+
+  <p>
+    Der MidPanel hat einen <strong>Vollbild-Button</strong> (⛶) rechts neben den Tabs —
+    klick startet <code>requestFullscreen()</code> auf dem Panel-Container. <code>Esc</code>
+    beendet den Modus.
+  </p>
+  <p>
+    Unter 1300 px wechselt das Layout auf 3 Spalten (Marktampel ausgeblendet).
+    Unter 900 px gibt es mobile Tabs.
+  </p>
+
+  <h2 id="ui-stocks">Aktien verwalten</h2>
+  <p>
+    Über den <strong>„+ Aktie"</strong>-Button in der Library öffnet sich ein Modal.
+    Ticker eingeben → yfinance-Probe schlägt Name, Währung und Exchange nach.
+    Aktien können in Gruppen (Ordner) organisiert werden.
+  </p>
+  <p>
+    Jede Aktie speichert: <code>id</code>, <code>ticker</code>, <code>name</code>,
+    <code>currency</code>, <code>asset_class</code>, optional
+    <code>model_override.drift</code> für Per-Stock-Drift-Override in der Sim.
+  </p>
+
+  <h2 id="ui-batches">Batches &amp; Drag &amp; Drop</h2>
+  <p>
+    Aktien werden per Drag&amp;Drop aus der Library in einen Batch im Workspace gezogen.
+    Die App erzwingt <strong>Move-Semantik</strong>: jede Aktie kann zu jedem Zeitpunkt
+    nur in einem einzigen Batch sein (keine Kopien).
+  </p>
+  <p>
+    Pro Holding: Stückzahl (Komma-Eingabe, 2 Nachkommastellen), Kurswert in EUR,
+    Stress-Schock-Δ. Der <strong>Stress-Slider</strong> pro Batch simuliert sofort
+    den Effekt eines prozentualen Kursverlustes auf den Batch-Wert.
+  </p>
+
+  <h2 id="ui-simulation">Simulation</h2>
+  <p>
+    Vier Modes im Simulation-Tab des MidPanels — Details in den Mathematik-Abschnitten unten:
+  </p>
+  <table>
+    <thead><tr><th>Modus</th><th>Was er berechnet</th><th>Scope</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Historisch</strong></td><td>Reale EUR-Equity-Kurve aus echten Kursdaten</td><td>Portfolio / Batch / Einzeltitel</td></tr>
+      <tr><td><strong>Monte Carlo</strong></td><td>5 000 GBM-Zukunftspfade, P5/P25/Median/P75/P95</td><td>Portfolio / Batch / Einzeltitel</td></tr>
+      <tr><td><strong>Szenario</strong></td><td>MC + zeitvariable Drift-Schocks (gespeicherte Szenarien)</td><td>Portfolio / Batch / Einzeltitel</td></tr>
+      <tr><td><strong>Kombiniert</strong></td><td>MC + optionaler Initial-Schock + Szenarien + Analystenwachstum</td><td>Portfolio / Batch</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="ui-dashboard">Dashboard</h2>
+  <p>
+    Der Dashboard-Tab zeigt eine Übersicht des gesamten Portfolios:
+  </p>
+  <ul>
+    <li><strong>Donut-Chart</strong> — Batch-Allokation in EUR, Inline-SVG</li>
+    <li><strong>KPI-Strip</strong> — Gesamtwert, Ø Analystenwachstum, Risk-Mix-Bar</li>
+    <li><strong>Batch-Streifen</strong> — KGV, ROE, β, Risk-Klasse, Analystenschnitt pro Batch</li>
+  </ul>
+
+  <h2 id="ui-correlation">Korrelationsmatrix</h2>
+  <p>
+    Der Korrelation-Tab zeigt die Pearson-Korrelation aller gewählten Portfolio-Aktien
+    als SVG-Heatmap. Grün = negative Korrelation (Diversifikationspuffer),
+    Rot = positive Korrelation (Klumpenrisiko).
+  </p>
+  <p>
+    Auswahl per Checkbox (einzeln oder per Batch), Zeitraum 1–10 Jahre wählbar.
+    Hover-Tooltip zeigt exakten Wert und Einordnung.
+  </p>
+
+
+  <!-- ════════════════════ ARCHITEKTUR ════════════════════ -->
+  <hr>
+  <h2 id="arch-overview">System-Übersicht</h2>
+  <div class="arch-diagram">
+Browser
+  │  HTTP (localhost:8765)
+  ▼
+FastAPI (uvicorn)
+  ├── /api/*  ──► JSON-Responses
+  │     ├── stocks, portfolio, portfolios
+  │     ├── prices, fundamentals, market
+  │     ├── sim/historical, montecarlo, scenario, combined
+  │     └── correlation
+  │
+  └── /*  ──► static files aus frontend/dist/
+        (Single Page App — index.html catch-all)
+
+Datenhaltung (data/)
+  ├── stocks.json          — Aktien-Baum (Library)
+  ├── portfolio.json       — aktives Portfolio (Legacy-Pfad)
+  ├── portfolios/          — Multi-Portfolio-Ordner
+  │     └── {id}.json
+  ├── scenarios.json       — gespeicherte Szenarien
+  ├── settings.json        — App-Einstellungen
+  ├── prices.db            — SQLite: Kurs-Cache (yfinance)
+  └── fundamentals.db      — SQLite: Fundamentaldaten-Cache</div>
+
+  <h2 id="arch-files">Verzeichnisstruktur</h2>
+  <pre>
+stoex_balancer/
+├── backend/
+│   ├── app.py               <span class="c"># FastAPI-App, CORS, Static-File-Serving</span>
+│   ├── api/
+│   │   ├── stocks.py        <span class="c"># Aktien-CRUD + yfinance-Probe</span>
+│   │   ├── portfolio.py     <span class="c"># Aktives Portfolio GET/PUT</span>
+│   │   ├── portfolios.py    <span class="c"># Multi-Portfolio-Verwaltung</span>
+│   │   ├── prices.py        <span class="c"># Kurse abrufen / refreshen</span>
+│   │   ├── fundamentals.py  <span class="c"># KGV, ROE, β etc. via Yahoo</span>
+│   │   ├── market.py        <span class="c"># Marktampel (F&amp;G, VIX, Indizes)</span>
+│   │   ├── scenarios.py     <span class="c"># Szenario-CRUD</span>
+│   │   ├── sim.py           <span class="c"># Simulation-Endpunkte</span>
+│   │   └── correlation.py   <span class="c"># Korrelationsmatrix</span>
+│   ├── sim/
+│   │   ├── historical.py    <span class="c"># Historische Equity-Kurve</span>
+│   │   ├── montecarlo.py    <span class="c"># GBM-Simulation (Single + Multi-Slot)</span>
+│   │   ├── scenario.py      <span class="c"># Drift-Schedules für Szenarien</span>
+│   │   ├── selection.py     <span class="c"># Selection → ResolvedHolding-Liste</span>
+│   │   └── models/
+│   │       ├── drift.py     <span class="c"># μ-Berechnung (hist/CAPM/analyst/zero)</span>
+│   │       ├── distribution.py <span class="c"># Zufallsschocks (normal/student-t/bootstrap)</span>
+│   │       └── volatility.py   <span class="c"># σ-Schätzung (constant/EWMA)</span>
+│   └── core/
+│       ├── storage.py       <span class="c"># JSON read/write Hilfsfunktionen</span>
+│       ├── pricing.py       <span class="c"># yfinance-Wrapper + SQLite-Cache</span>
+│       ├── portfolios.py    <span class="c"># Multi-Portfolio read_active()</span>
+│       ├── stocks_tree.py   <span class="c"># Baum-Traversal-Hilfsfunktionen</span>
+│       ├── fundamentals.py  <span class="c"># Fundamentaldaten-Cache-Verwaltung</span>
+│       └── market.py        <span class="c"># Marktindikator-Fetch + TTL-Cache</span>
+├── frontend/
+│   ├── src/
+│   │   ├── App.svelte       <span class="c"># Root-Layout, 4-Spalten-Grid</span>
+│   │   ├── MidPanel.svelte  <span class="c"># Tab-Switcher (Sim/Dashboard/Korrelation) + Fullscreen</span>
+│   │   ├── SimPanel.svelte  <span class="c"># Simulation-Steuerung + Charts</span>
+│   │   ├── Dashboard.svelte <span class="c"># Donut + KPI + Batch-Streifen</span>
+│   │   ├── Correlation.svelte <span class="c"># Heatmap + Sidebar-Filter</span>
+│   │   ├── HelpModal.svelte <span class="c"># Wiederverwendbares Hilfe-Modal</span>
+│   │   ├── Library.svelte   <span class="c"># Aktien-Baum mit DnD-Zone</span>
+│   │   ├── Workspace.svelte <span class="c"># Batch-Liste</span>
+│   │   ├── Batch.svelte     <span class="c"># Einzelner Batch mit Holdings</span>
+│   │   ├── MarketPulse.svelte <span class="c"># Marktampel-Spalte</span>
+│   │   ├── lib/
+│   │   │   ├── stores.svelte.ts  <span class="c"># Globaler App-State (Svelte 5 Runes)</span>
+│   │   │   ├── api.ts            <span class="c"># Alle fetch-Aufrufe</span>
+│   │   │   └── stocksIndex.ts    <span class="c"># stock_id → StockNode Lookup</span>
+│   │   └── types.ts         <span class="c"># TypeScript-Interfaces</span>
+│   └── dist/                <span class="c"># Build-Output (von npm run build)</span>
+├── data/                    <span class="c"># Laufzeit-Daten (nicht ins Git)</span>
+├── start.bat                <span class="c"># Einzel-Klick-Start</span>
+├── setup.bat                <span class="c"># Ersteinrichtung</span>
+└── pyproject.toml           <span class="c"># Python-Abhängigkeiten</span></pre>
+
+  <h2 id="arch-dataflow">Datenfluss</h2>
+  <p>Beispiel: User startet eine Monte-Carlo-Simulation.</p>
+  <div class="arch-diagram">
+[Browser: SimPanel.svelte]
+  │  POST /api/sim/montecarlo
+  │  Body: { selection, horizon_years, n_paths, history_window_years, models }
+  ▼
+[backend/api/sim.py → sim_montecarlo()]
+  │  1. portfolios_store.read_active()      → aktives Portfolio (JSON)
+  │  2. storage.read_json("stocks.json")   → Aktien-Metadaten
+  │  3. selection.resolve()                → [ResolvedHolding(stock_id, ticker, currency, qty)]
+  │  4. montecarlo.compute(holdings, ...)
+  ▼
+[backend/sim/montecarlo.py → _prepare_context()]
+  │  5. historical.fetch_eur_series_per_holding()
+  │       └── pricing.py: yfinance.download() → SQLite-Cache prüfen → ggf. Yahoo-Fetch
+  │       └── FX-Umrechnung: native_price × qty / fx_rate → EUR-Wert
+  │  6. log_returns = log(df).diff().dropna()
+  │  7. cov = np.cov(log_returns.T)
+  │  8. L = cholesky(cov)               → korrelierte Schocks
+  ▼
+[GBM-Simulation]
+  │  9. Für jeden Pfad p, jeden Tag t:
+  │       Z ~ N(0,1)^n_assets
+  │       shock = L · Z · σ(t)          → korrelierter Schock
+  │       log V(t+1) = log V(t) + μ + shock
+  │  10. Portfoliowert = Summe V_i(t)
+  │  11. Perzentile [P5, P25, P50, P75, P95] über alle Pfade
+  │  12. VaR = V0 − P5,  CVaR = E[V0 − V | V ≤ P5]
+  ▼
+[Response JSON] → ForecastChart.svelte (uPlot) → Anzeige</div>
+
+
+  <!-- ════════════════════ BACKEND API ════════════════════ -->
+  <hr>
+  <h2 id="api-endpoints">API-Endpunkte</h2>
+
+  <h3>Aktien &amp; Gruppen</h3>
+  <table>
+    <thead><tr><th>Methode</th><th>Pfad</th><th>Beschreibung</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge get">GET</span></td><td><code>/api/stocks</code></td><td>Ganzer Aktienbaum als JSON</td></tr>
+      <tr><td><span class="badge get">GET</span></td><td><code>/api/stocks/probe?ticker=AAPL</code></td><td>yfinance-Probe: Name, Kurs, Währung, Exchange</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/stocks</code></td><td>Neue Aktie anlegen</td></tr>
+      <tr><td><span class="badge patch">PATCH</span></td><td><code>/api/stocks/{id}</code></td><td>Aktie bearbeiten (name, ticker, currency, model_override)</td></tr>
+      <tr><td><span class="badge delete">DELETE</span></td><td><code>/api/stocks/{id}</code></td><td>Aktie löschen (auch aus allen Portfolios)</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/stocks/groups</code></td><td>Neue Gruppe anlegen</td></tr>
+      <tr><td><span class="badge delete">DELETE</span></td><td><code>/api/stocks/groups/{id}</code></td><td>Gruppe löschen</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/stocks/{id}/estimates</code></td><td>Analystenschätzung hinzufügen</td></tr>
+      <tr><td><span class="badge delete">DELETE</span></td><td><code>/api/stocks/{id}/estimates/{eid}</code></td><td>Schätzung löschen</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Portfolio</h3>
+  <table>
+    <thead><tr><th>Methode</th><th>Pfad</th><th>Beschreibung</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge get">GET</span></td><td><code>/api/portfolio</code></td><td>Aktives Portfolio (Batches + Holdings)</td></tr>
+      <tr><td><span class="badge put">PUT</span></td><td><code>/api/portfolio</code></td><td>Portfolio vollständig ersetzen (nach DnD-Änderung)</td></tr>
+      <tr><td><span class="badge get">GET</span></td><td><code>/api/portfolios</code></td><td>Portfolio-Index (Liste + aktive ID)</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/portfolios</code></td><td>Neues Portfolio anlegen</td></tr>
+      <tr><td><span class="badge patch">PATCH</span></td><td><code>/api/portfolios/{id}</code></td><td>Portfolio umbenennen</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/portfolios/{id}/activate</code></td><td>Portfolio aktivieren</td></tr>
+      <tr><td><span class="badge delete">DELETE</span></td><td><code>/api/portfolios/{id}</code></td><td>Portfolio löschen</td></tr>
+      <tr><td><span class="badge get">GET</span></td><td><code>/api/portfolios/{id}/export</code></td><td>Portfolio + Stocks als JSON exportieren</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/portfolios/import</code></td><td>Portfolio + Stocks aus Export importieren</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Simulation</h3>
+  <table>
+    <thead><tr><th>Methode</th><th>Pfad</th><th>Beschreibung</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/sim/historical</code></td><td>Historische Equity-Kurve mit Metriken</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/sim/montecarlo</code></td><td>GBM-Simulation: Bänder, Stats, VaR/CVaR</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/sim/scenario</code></td><td>MC + zeitvariable Drift-Szenarien</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/sim/combined</code></td><td>MC + Schocks + Szenarien + Analystenwachstum</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/correlation</code></td><td>Pearson-Korrelationsmatrix aus Log-Renditen</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Weitere Endpunkte</h3>
+  <table>
+    <thead><tr><th>Methode</th><th>Pfad</th><th>Beschreibung</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge get">GET</span></td><td><code>/api/prices</code></td><td>Aktuelle Kurse + FX-Rates aus Cache</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/prices/refresh</code></td><td>Kurse neu von Yahoo laden + Cache aktualisieren</td></tr>
+      <tr><td><span class="badge get">GET</span></td><td><code>/api/fundamentals</code></td><td>Fundamentaldaten aus Cache</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/fundamentals/refresh</code></td><td>Alle Fundamentaldaten neu laden</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/fundamentals/refresh/{id}</code></td><td>Fundamentaldaten einer Aktie neu laden</td></tr>
+      <tr><td><span class="badge get">GET</span></td><td><code>/api/market/indicators</code></td><td>Marktampel (F&amp;G, VIX, Indizes), 15-min TTL</td></tr>
+      <tr><td><span class="badge get">GET</span></td><td><code>/api/scenarios</code></td><td>Gespeicherte Szenarien</td></tr>
+      <tr><td><span class="badge post">POST</span></td><td><code>/api/scenarios</code></td><td>Szenario anlegen</td></tr>
+      <tr><td><span class="badge patch">PATCH</span></td><td><code>/api/scenarios/{id}</code></td><td>Szenario bearbeiten</td></tr>
+      <tr><td><span class="badge delete">DELETE</span></td><td><code>/api/scenarios/{id}</code></td><td>Szenario löschen</td></tr>
+      <tr><td><span class="badge get">GET</span></td><td><code>/api/health</code></td><td>Health-Check: <code>{"ok": true}</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="api-data">Datenmodelle (JSON)</h2>
+
+  <h3>stocks.json — Aktienbaum</h3>
+  <pre>
+{
+  "tree": [
+    {
+      "type": "stock",
+      "id": "stk_abc123",
+      "ticker": "AAPL",
+      "name": "Apple Inc.",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        { "id": "est_1", "date": "2025-01-15", "growth_pct": 12.5, "source": "Goldman" }
+      ],
+      "model_override": { "drift": "capm_yahoo" }  <span class="c">// optional</span>
+    },
+    {
+      "type": "group",
+      "id": "grp_tech",
+      "name": "Tech",
+      "children": [ ... ]
+    }
+  ]
+}</pre>
+
+  <h3>portfolios/{id}.json — Portfolio</h3>
+  <pre>
+{
+  "name": "Mein Portfolio",
+  "display_currency": "EUR",
+  "batches": [
+    {
+      "id": "bat_xyz",
+      "name": "KI-Aktien",
+      "color": "#3b82f6",
+      "holdings": [
+        { "stock_id": "stk_abc123", "quantity": 10 },
+        { "stock_id": "stk_def456", "quantity": 5.5 }
+      ]
+    }
+  ]
+}</pre>
+
+  <h3>scenarios.json</h3>
+  <pre>
+{
+  "scenarios": [
+    {
+      "id": "sc_krise2008",
+      "name": "Krise 2008",
+      "color": "#dc2626",
+      "shocks": {
+        "stk_abc123": -35.0,   <span class="c">// Drift in % pro Szenario-Dauer</span>
+        "__ALL__": -30.0        <span class="c">// Fallback für alle nicht explizit genannten</span>
+      }
+    }
+  ]
+}</pre>
+
+  <h2 id="api-prices">Kursabfrage &amp; FX-Umrechnung</h2>
+  <p>
+    Kurse kommen von <strong>Yahoo Finance via yfinance</strong>. Die Umrechnung in EUR
+    läuft über Yahoo-FX-Ticker:
+  </p>
+  <div class="formula">
+EUR_value(t)  =  qty × native_price(t)  /  fx_rate(t)
+
+<span class="comment">Beispiel AAPL (USD → EUR):
+  fx_ticker    = "EURUSD=X"    → Wert: 1.08 (= 1 EUR kostet 1.08 USD)
+  native_price = 189.50 USD
+  EUR_value    = 10 × 189.50 / 1.08  =  1754.63 EUR</span></div>
+
+  <p>
+    FX-Ticker <code>EURXXX=X</code> gibt an, wie viel der Fremdwährung 1 EUR kostet.
+    Teilen durch diesen Wert konvertiert in EUR.
+    EUR-Assets haben implizit fx_rate = 1.0.
+  </p>
+
+  <h2 id="api-cache">SQLite-Cache</h2>
+  <p>
+    yfinance-Abfragen sind langsam (Netzwerk, Rate-Limits). Beide Caches liegen als
+    SQLite in <code>data/</code>:
+  </p>
+  <table>
+    <thead><tr><th>Datei</th><th>Inhalt</th><th>TTL</th></tr></thead>
+    <tbody>
+      <tr><td><code>prices.db</code></td><td>Tages-Close-Kurse + FX-Rates pro Ticker und Datum</td><td>~1 Handelstag</td></tr>
+      <tr><td><code>fundamentals.db</code></td><td>KGV, ROE, Marge, β, Dividende, Sektor per Ticker</td><td>Manueller Refresh</td></tr>
+    </tbody>
+  </table>
+  <p>
+    Beim Laden historischer Daten für Simulationen prüft <code>pricing.py</code> zuerst
+    den Cache. Nur fehlende Datumsbereiche werden von Yahoo nachgeladen. Das macht
+    wiederholte Simulationen deutlich schneller.
+  </p>
+
+
+  <!-- ════════════════════ SIM-MATHEMATIK ════════════════════ -->
+  <hr>
+  <h2 id="sim-historical">Historische Simulation</h2>
+  <p>
+    Die historische Simulation projiziert die <em>heutigen Stückzahlen</em> rückwirkend
+    auf jeden Handelstag im Betrachtungsfenster. Sie zeigt also nicht, was du tatsächlich
+    gehalten hättest (das würde Käufe/Verkäufe erfordern), sondern: <em>Was wäre dieses
+    Portfolio heute wert gewesen?</em>
+  </p>
+  <div class="formula">
+V(t)  =  Σᵢ  qty_i  ×  price_i(t)  /  fx_i(t)
+
+<span class="comment">Metriken:
+  Max Drawdown     = min( V(t) / max(V(0..t)) − 1 )
+  Ann. Rendite     = (V_end / V_start)^(1/years) − 1
+  Volatilität      = std(daily_pct_change) × √252</span></div>
+
+  <h2 id="sim-gbm">Geometric Brownian Motion (GBM)</h2>
+  <p>
+    Die Monte-Carlo-Simulation verwendet den klassischen <strong>Log-Normal-GBM</strong>-Ansatz
+    mit korrelierten Schocks (Cholesky-Zerlegung der Kovarianzmatrix):
+  </p>
+
+  <h4>Schritt 1 — Log-Renditen und Kovarianzmatrix</h4>
+  <div class="formula">
+r_i(t)  =  log V_i(t) − log V_i(t−1)     <span class="comment">// tägliche Log-Renditen pro Holding</span>
+
+μ_i  =  mean(r_i)                          <span class="comment">// historische Drift (Tages-Einheit)</span>
+Σ    =  cov(r_1, r_2, …, r_n)             <span class="comment">// n×n Kovarianzmatrix</span>
+L    =  cholesky(Σ)                        <span class="comment">// untere Dreiecksmatrix: L·Lᵀ = Σ</span></div>
+
+  <h4>Schritt 2 — Simulation</h4>
+  <div class="formula">
+Für jeden Pfad p und Handelstag t:
+
+  Z(t)  ~  N(0, I_n)                       <span class="comment">// n unabhängige Zufallszahlen</span>
+  ε(t)  =  L · Z(t)                        <span class="comment">// korrelierter Schock-Vektor</span>
+  σ(t)  =  Volatilitätsmodell(t)           <span class="comment">// konstant oder EWMA</span>
+
+  log V_i(t+1)  =  log V_i(t)  +  μ_i  +  ε_i(t) × σ_scale_i(t)
+
+Portfolio-Wert:
+  W(t)  =  Σᵢ  V_i(t)                     <span class="comment">// Summe aller Holdings</span></div>
+
+  <h4>Schritt 3 — Perzentile</h4>
+  <div class="formula">
+Aus N Pfaden werden die Portfoliowerte W(t) zu jedem Tag t gesammelt.
+Percentile: P5, P25, P50 (Median), P75, P95
+
+<span class="comment">Memory-Limit: paths × horizon_days × n_assets ≤ 50 000 000 Zellen (float32 ≈ 200 MB)
+Chunk-Strategie: Pfade werden in Blöcken berechnet, Perzentile inkrementell aggregiert.</span></div>
+
+  <h2 id="sim-drift">Drift-Modelle</h2>
+  <p>
+    Die Drift μ bestimmt den erwarteten täglichen Log-Return. Vier Modi:
+  </p>
+  <table>
+    <thead><tr><th>Modus</th><th>Formel</th><th>Wann sinnvoll</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>historical</strong></td>
+        <td><code>μ = mean(log-returns)</code></td>
+        <td>Solide Baseline — nutzt vergangene Performance direkt</td>
+      </tr>
+      <tr>
+        <td><strong>zero</strong></td>
+        <td><code>μ = 0</code></td>
+        <td>Konservativste Annahme — nur Volatilität wirkt, keine Renditeerwartung</td>
+      </tr>
+      <tr>
+        <td><strong>analyst</strong></td>
+        <td><code>μ = log(1 + g/100) / 252</code> <br><small>(g = Ø Analystenwachstum p.a.)</small></td>
+        <td>Du vertraust den eigenen Analystenschätzungen stärker als der Vergangenheit</td>
+      </tr>
+      <tr>
+        <td><strong>analyst_blend</strong></td>
+        <td><code>μ = (1−w)·μ_hist + w·μ_analyst</code></td>
+        <td>Kompromiss — Gewicht w einstellbar (0 = nur hist, 1 = nur Analyst)</td>
+      </tr>
+      <tr>
+        <td><strong>capm</strong></td>
+        <td><code>μ = (rf + β·(μ_market − rf)) / 252</code> <br><small>(rolling OLS-β aus history)</small></td>
+        <td>Marktmodell — sinnvoll wenn man an die CAPM-Prämissen glaubt</td>
+      </tr>
+      <tr>
+        <td><strong>capm_yahoo</strong></td>
+        <td>wie capm, aber β kommt aus Yahoo Finance statt rolling-OLS</td>
+        <td>Wenn der eigene Datensatz zu kurz für sinnvolle OLS-Schätzung ist</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="info-box note">
+    <p><strong>Per-Stock-Override:</strong> Jede Aktie kann in <code>model_override.drift</code>
+    ein abweichendes Drift-Modell speichern. Das überschreibt für diese Aktie die globale
+    Modellwahl in der Simulation.</p>
+  </div>
+
+  <h2 id="sim-distribution">Verteilungsmodelle</h2>
+  <p>
+    Das Verteilungsmodell bestimmt, wie die Zufallsschocks Z(t) gezogen werden:
+  </p>
+  <table>
+    <thead><tr><th>Modus</th><th>Beschreibung</th><th>Eigenschaft</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>normal</strong></td>
+        <td>Z ~ N(0,1)</td>
+        <td>Standard-GBM — unterschätzt Extremereignisse (dünne Enden)</td>
+      </tr>
+      <tr>
+        <td><strong>student_t</strong></td>
+        <td>Z ~ t(ν) mit ν aus History geschätzt</td>
+        <td>Dickere Enden (fat tails) — mehr Crash-Szenarien, realistischer für Aktien</td>
+      </tr>
+      <tr>
+        <td><strong>bootstrap</strong></td>
+        <td>Z aus echten historischen Rendite-Tagen gezogen (mit Zurücklegen)</td>
+        <td>Keine Verteilungsannahme — reproduziert echte Extremereignisse direkt</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="sim-volatility">Volatilitätsmodelle</h2>
+  <table>
+    <thead><tr><th>Modus</th><th>Beschreibung</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>constant</strong></td>
+        <td>σ = std(log-returns) über das gesamte Fenster. Einfach und stabil, ignoriert aber Regime-Wechsel.</td>
+      </tr>
+      <tr>
+        <td><strong>ewma</strong></td>
+        <td>
+          Exponentially Weighted Moving Average: jüngere Renditen werden höher gewichtet.
+          <br><code>σ²(t+1) = λ·σ²(t) + (1−λ)·r²(t)</code> mit λ ≈ 0.94 (RiskMetrics-Standard).
+          <br>Passt sich an: in ruhigen Phasen sinkt σ, nach Schocks steigt sie schnell.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="sim-var">VaR &amp; CVaR</h2>
+  <div class="formula">
+VaR₉₅  =  V₀ − P5_end
+<span class="comment">// Verlust der im schlimmsten 5%-Quantil der Endwerte liegt.
+// Positiv = Verlust, Negativ = Gewinn sogar im schlechtesten Fünftel.</span>
+
+CVaR₉₅  =  V₀ − E[ V_end  |  V_end ≤ P5_end ]
+<span class="comment">// Expected Shortfall: Durchschnittlicher Verlust *innerhalb* der schlechtesten 5%.
+// Immer ≥ VaR. Zeigt, wie tief es wirklich gehen kann, wenn die Grenze überschritten wird.</span>
+
+Beispiel:
+  V₀ = 100 000 EUR,  P5_end = 72 000 EUR
+  VaR₉₅  =  28 000 EUR  ("du verlierst in 5% der Fälle mehr als das")
+  CVaR₉₅ =  35 000 EUR  ("wenn es schlimm wird, verlierst du im Schnitt 35k")</div>
+
+  <h2 id="sim-scenarios">Szenarien (zeitvariable Drift)</h2>
+  <p>
+    Szenarien fügen der GBM-Simulation eine <strong>zeitvariable zusätzliche Drift</strong>
+    hinzu. Sie modellieren Krisenphasen mit erhöhten Verlusten über eine definierte Dauer.
+  </p>
+  <div class="formula">
+Szenario-Parameter:
+  scale       — 0..2  (0 = kein Effekt, 1 = Nominalwert, 2 = doppelter Effekt)
+  duration_days  — wie viele Tage die Krise dauert
+  offset_days    — nach wie vielen Tagen die Krise beginnt
+
+Zusätzliche Drift für Holding i während der Krise:
+  extra_drift_i(t) = shock_i × scale / duration_days   (pro Tag, log-Einheit)
+
+Effektive Drift:
+  μ_eff_i(t) = μ_i + extra_drift_i(t)</div>
+
+  <p>
+    Die <code>shocks</code> pro Szenario geben den Gesamt-Drift für Batches an, die
+    diesen Aktien zugeordnet sind. Das System verteilt den Schock auf alle Holdings im Batch.
+  </p>
+
+  <h2 id="sim-limits">Memory-Limits &amp; Chunking</h2>
+  <div class="info-box warn">
+    <p>
+      <strong>MAX_CELLS = 50 000 000</strong> — Float32-Einheiten = ca. 200 MB RAM.<br>
+      Limit: <code>n_paths × horizon_days × n_assets ≤ MAX_CELLS</code><br><br>
+      Bei Überschreitung: <code>chunk_size = MAX_CELLS ÷ (n_paths × n_assets)</code>.
+      Die Simulation läuft in Blöcken von <code>chunk_size</code> Tagen.
+      Die Pfade bleiben mathematisch identisch — nur der Speicherbedarf wird reduziert.
+    </p>
+  </div>
+
+  <h3>Multi-Slot-Modus (Modellvergleich)</h3>
+  <p>
+    Bis zu 4 verschiedene <code>ModelChoice</code>-Konfigurationen können gleichzeitig
+    simuliert werden. Jeder Slot bekommt <code>n_paths / k</code> Pfade.
+    Die Pfade aller Slots werden gepoolt — Quantile und Stats kommen aus dem gemeinsamen Pool.
+  </p>
+  <div class="formula">
+Slot 1 (Historical):  1250 Pfade  →  W_1[1250 × T]
+Slot 2 (CAPM):        1250 Pfade  →  W_2[1250 × T]
+Pool:                 2500 Pfade  →  Perzentile aus W_1 ∪ W_2
+
+<span class="comment">Effekt: Bänder werden breiter — sie zeigen nun auch Modellunsicherheit,
+nicht nur Marktunsicherheit.</span></div>
+
+
+  <!-- ════════════════════ KORRELATION ════════════════════ -->
+  <hr>
+  <h2 id="corr-math">Korrelationsmatrix — Berechnung</h2>
+  <p>
+    Die Korrelationsmatrix basiert auf denselben Log-Renditen wie die Monte-Carlo-Simulation.
+  </p>
+  <div class="formula">
+1. EUR-Zeitreihe pro Holding:
+   V_i(t) = qty_i × price_i(t) / fx_i(t)
+
+2. Log-Renditen (tägliche Differenzen):
+   r_i(t) = log V_i(t) − log V_i(t−1)
+
+3. Pearson-Korrelationskoeffizient:
+   ρ(i,j) = cov(r_i, r_j) / (σ_i × σ_j)
+
+   Aus der Kovarianzmatrix:
+   ρ(i,j) = Σ(i,j) / sqrt(Σ(i,i) × Σ(j,j))
+
+<span class="comment">Wertebereich: −1 ≤ ρ ≤ +1
+Diagonale:    ρ(i,i) = 1.0 (immer)</span></div>
+
+  <h2 id="corr-interp">Interpretation</h2>
+  <table>
+    <thead><tr><th>ρ-Bereich</th><th>Einordnung</th><th>Diversifikationseffekt</th></tr></thead>
+    <tbody>
+      <tr><td><code>&gt; 0.70</code></td><td>Stark positiv</td><td>Kein Puffer — fallen und steigen fast identisch</td></tr>
+      <tr><td><code>0.40 – 0.70</code></td><td>Positiv</td><td>Geringer Puffer bei Schocks</td></tr>
+      <tr><td><code>−0.10 – 0.40</code></td><td>Schwach / kaum</td><td>Mäßige Diversifikation</td></tr>
+      <tr><td><code>−0.40 – −0.10</code></td><td>Leicht negativ</td><td>Guter Puffer — oft Gold, Anleihen</td></tr>
+      <tr><td><code>&lt; −0.40</code></td><td>Stark negativ</td><td>Starker Hedge — Short-ETF, inverse Produkte</td></tr>
+    </tbody>
+  </table>
+
+  <div class="info-box warn">
+    <p>
+      <strong>Korrelationen sind nicht stabil.</strong> In Liquiditätskrisen tendieren alle
+      Korrelationen gegen +1 ("Correlation goes to 1 in a crash"). Eine niedrige
+      historische Korrelation garantiert keinen Schutz in extremen Marktphasen.
+      Das 3J-Fenster enthält den Covid-Schock (2020) und gibt daher realistischere Werte
+      für Stresssituationen als ein ruhiges 1J-Fenster.
+    </p>
+  </div>
+
+  <h3>Farbskala der Heatmap</h3>
+  <div class="formula">
+cellFill(ρ):
+  ρ ∈ [0, +1]  →  lerp(Neutral #252930, Rot #dc2626, ρ)
+  ρ ∈ [−1, 0)  →  lerp(Neutral #252930, Grün #16a34a, −ρ)
+  Diagonale    →  Gedimmt #1a1d23 (immer 1.0, kein Informationsgehalt)</div>
+
+
+  <!-- ════════════════════ FRONTEND ════════════════════ -->
+  <hr>
+  <h2 id="fe-stack">Stack &amp; Runes</h2>
+  <p>
+    Das Frontend ist in <strong>Svelte 5</strong> mit dem neuen <strong>Runes</strong>-System
+    geschrieben. Kein Svelte-Store im klassischen Sinne — stattdessen reaktive Zustände
+    als Funktions-Closures.
+  </p>
+  <table>
+    <thead><tr><th>Rune</th><th>Bedeutung</th></tr></thead>
+    <tbody>
+      <tr><td><code>$state(x)</code></td><td>Reaktive Variable. Direktes Lesen/Schreiben. Ersetzt <code>let</code> + Store.</td></tr>
+      <tr><td><code>$derived(expr)</code></td><td>Berechneter Wert, der sich automatisch aktualisiert wenn Dependencies sich ändern.</td></tr>
+      <tr><td><code>$effect(() =&gt; ...)</code></td><td>Seiteneffekt der ausgeführt wird wenn reactive dependencies sich ändern (ähnlich <code>$:</code> in Svelte 4).</td></tr>
+      <tr><td><code>$props()</code></td><td>Komponenten-Properties destrukturieren. Ersetzt <code>export let</code>.</td></tr>
+      <tr><td><code>$bindable()</code></td><td>Prop das vom Elternelement mit <code>bind:</code> gebunden werden kann.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="fe-store">Store-Architektur</h2>
+  <p>
+    Der gesamte App-State liegt in <strong>einem einzigen Store</strong>
+    (<code>lib/stores.svelte.ts</code>), der als Singleton exportiert wird:
+    <code>export const store = createStore()</code>.
+  </p>
+  <p>
+    Wichtige State-Bereiche:
+  </p>
+  <table>
+    <thead><tr><th>Variable</th><th>Typ</th><th>Inhalt</th></tr></thead>
+    <tbody>
+      <tr><td><code>tree</code></td><td><code>TreeNode[]</code></td><td>Aktienbaum aus <code>stocks.json</code></td></tr>
+      <tr><td><code>portfolio</code></td><td><code>Portfolio</code></td><td>Aktives Portfolio (Batches + Holdings)</td></tr>
+      <tr><td><code>libItems</code></td><td><code>DndItem[]</code></td><td>Library-Zone für DnD (spiegelt tree)</td></tr>
+      <tr><td><code>batchDndItems</code></td><td><code>Record&lt;string, DndItem[]&gt;</code></td><td>Pro Batch eine DnD-Zone</td></tr>
+      <tr><td><code>prices</code></td><td><code>Record&lt;string, Quote&gt;</code></td><td>Aktueller Kurs + FX per stock_id</td></tr>
+      <tr><td><code>stressByBatch</code></td><td><code>Record&lt;string, number&gt;</code></td><td>Stress-Schock in % pro Batch (in-memory)</td></tr>
+      <tr><td><code>fundamentals</code></td><td><code>Record&lt;string, FundamentalsEntry&gt;</code></td><td>KGV, ROE etc. per Ticker</td></tr>
+      <tr><td><code>scenarios</code></td><td><code>Scenario[]</code></td><td>Gespeicherte Szenarien</td></tr>
+    </tbody>
+  </table>
+
+  <div class="info-box note">
+    <p>
+      <strong>Duale Darstellung:</strong> <code>portfolio.batches</code> ist die
+      <em>Wahrheit</em> die ins Backend geschrieben wird. <code>batchDndItems</code> ist
+      die DnD-Sicht die <code>svelte-dnd-action</code> zur Laufzeit mutiert.
+      Nach jedem <code>finalize</code>-Event wird das Portfolio aus den DnD-Arrays
+      rekonstruiert und per <code>PUT /api/portfolio</code> persistiert.
+    </p>
+  </div>
+
+  <h2 id="fe-components">Komponenten</h2>
+  <table>
+    <thead><tr><th>Komponente</th><th>Verantwortung</th></tr></thead>
+    <tbody>
+      <tr><td><code>App.svelte</code></td><td>Root-Komponente. Definiert das CSS-Grid-Layout (4 Spalten), lädt beim Mount alle Daten.</td></tr>
+      <tr><td><code>MidPanel.svelte</code></td><td>Tab-Switcher (Simulation / Dashboard / Korrelation) + Fullscreen-Button via <code>requestFullscreen()</code>.</td></tr>
+      <tr><td><code>SimPanel.svelte</code></td><td>Simulationssteuerung: 4 Modi, Scope-Auswahl, Modell-Wahl, Multi-Slot-Vergleich, Chart-Ausgabe.</td></tr>
+      <tr><td><code>Dashboard.svelte</code></td><td>Donut-SVG (Batch-Allokation), KPI-Strip, Batch-Streifen mit Fundamentaldaten.</td></tr>
+      <tr><td><code>Correlation.svelte</code></td><td>Sidebar-Filter (Batch-Checkboxen), SVG-Heatmap, Tooltip, Farbskala-Legende.</td></tr>
+      <tr><td><code>Library.svelte</code></td><td>Aktienbaum als DnD-Quelle. Gruppen kollabierbar. Zeigt Kurs + FX pro Aktie.</td></tr>
+      <tr><td><code>Workspace.svelte</code></td><td>Batch-Liste. Stress-Szenario-Button, Szenario-Modal.</td></tr>
+      <tr><td><code>Batch.svelte</code></td><td>Einzelner Batch: Holdings-Liste, Stückzahl-Input, Stress-Slider, Fundamentaldaten, Risk-Mix-Bar.</td></tr>
+      <tr><td><code>MarketPulse.svelte</code></td><td>Marktampel: F&amp;G Halbkreis-Gauge, VIX, Indizes-Strip. 15-min Auto-Refresh.</td></tr>
+      <tr><td><code>ForecastChart.svelte</code></td><td>uPlot-Chart für MC-Bänder. Toolbar (Zoom, Reset), Tastaturnavigation.</td></tr>
+      <tr><td><code>HistoricalChart.svelte</code></td><td>uPlot-Chart für historische Equity-Kurve.</td></tr>
+      <tr><td><code>HelpModal.svelte</code></td><td>Wiederverwendbares Modal-Overlay. Nimmt <code>title</code> + Snippet als Content.</td></tr>
+      <tr><td><code>ModelSelector.svelte</code></td><td>Drift / Verteilung / Volatilität auswählen (Single- und Multi-Slot-Modus).</td></tr>
+      <tr><td><code>AnalystModal.svelte</code></td><td>Analystenschätzungen pro Aktie eintragen, bearbeiten, löschen.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="fe-dnd">Drag &amp; Drop</h2>
+  <p>
+    DnD basiert auf der Bibliothek <strong>svelte-dnd-action</strong>.
+    Library und jeder Batch sind separate DnD-Zonen. Das System erzwingt
+    <em>Move-Semantik</em>: beim Ablegen in Batch B wird der Titel automatisch
+    aus Batch A (oder der Library) entfernt.
+  </p>
+  <pre>
+<span class="c">// Vereinfachter Ablauf in stores.svelte.ts:</span>
+
+<span class="f">onDndFinalize</span>(event, targetBatchId) {
+  <span class="c">// 1. DnD-Arrays aktualisieren</span>
+  batchDndItems[targetBatchId] = event.items;
+  <span class="c">// 2. Portfolio aus DnD-Arrays rekonstruieren</span>
+  portfolio = <span class="f">rebuildPortfolioFromDnd</span>();
+  <span class="c">// 3. Persistieren</span>
+  api.<span class="f">putPortfolio</span>(portfolio);
+}</pre>
+
+
+  <!-- ════════════════════ DEPLOYMENT ════════════════════ -->
+  <hr>
+  <h2 id="deploy-scripts">Setup &amp; Start</h2>
+
+  <h3>setup.bat — Ersteinrichtung (einmalig)</h3>
+  <p>Erstellt die Python-venv, installiert alle Abhängigkeiten und baut das Svelte-Frontend.</p>
+  <pre>
+Schritt 1/3  py -3 -m venv .venv
+             .venv\Scripts\python.exe -m pip install -e ".[dev]"
+Schritt 2/3  cd frontend &amp;&amp; npm install
+Schritt 3/3  cd frontend &amp;&amp; npm run build  →  frontend/dist/</pre>
+
+  <h3>start.bat — App starten</h3>
+  <p>
+    Prüft ob <code>.venv</code> und <code>frontend/dist/index.html</code> existieren.
+    Baut das Frontend automatisch nach falls <code>dist/</code> fehlt.
+    Startet dann <em>einen einzigen Prozess</em>:
+  </p>
+  <pre>
+.venv\Scripts\python.exe -m uvicorn backend.app:app --port 8765 --host 0.0.0.0</pre>
+
+  <p>
+    <code>--host 0.0.0.0</code> bindet den Server an alle Netzwerk-Interfaces — notwendig
+    damit Tailscale-Geräte (Smartphone) die App erreichen können.
+    FastAPI liefert dann sowohl die API (<code>/api/*</code>) als auch das gebaute
+    Svelte-Frontend (<code>frontend/dist/</code>) aus.
+  </p>
+
+  <h3>Production vs. Dev</h3>
+  <table>
+    <thead><tr><th></th><th>Dev-Modus</th><th>Produktiv (start.bat)</th></tr></thead>
+    <tbody>
+      <tr><td>Frontend-Server</td><td>Vite Dev Server (Port 5173, Hot Reload)</td><td>Kein separater Prozess — FastAPI liefert dist/ aus</td></tr>
+      <tr><td>API-Proxy</td><td>Vite proxy: <code>/api → :8765</code></td><td>Entfällt — gleicher Origin</td></tr>
+      <tr><td>CORS</td><td>FastAPI erlaubt <code>localhost:5173</code></td><td>Same-Origin — CORS irrelevant</td></tr>
+      <tr><td>Prozesse</td><td>2 (Backend + Vite)</td><td>1 (uvicorn)</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="deploy-tailscale">Tailscale (geplant)</h2>
+  <p>
+    Tailscale baut ein verschlüsseltes WireGuard-Mesh zwischen deinen Geräten.
+    Nach Installation auf PC und Smartphone ist die App ohne Port-Forwarding vom
+    Smartphone erreichbar — über Magic-DNS auch mit sprechendem Hostnamen.
+  </p>
+  <table>
+    <thead><tr><th>Schritt</th><th>Aktion</th><th>Aufwand</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Tailscale auf dem Windows-PC installieren + einloggen</td><td>5 min</td></tr>
+      <tr><td>2</td><td>Magic-DNS aktivieren (<code>login.tailscale.com/admin/dns</code>)</td><td>1 min</td></tr>
+      <tr><td>3</td><td>Tailscale auf dem Smartphone installieren + einloggen</td><td>3 min</td></tr>
+      <tr><td>4</td><td>App via <code>http://COMPUTERNAME:8765</code> vom Handy aufrufen</td><td>0 min</td></tr>
+    </tbody>
+  </table>
+
+  <div class="info-box note">
+    <p>
+      Da <code>--host 0.0.0.0</code> bereits gesetzt ist, sind keine weiteren
+      Konfigurationsänderungen nötig. Ein Reverse-Proxy (Caddy/Nginx) und Basic Auth
+      sind optional — Tailscale übernimmt die Zugangskontrolle und Verschlüsselung bereits.
+    </p>
+  </div>
+
+  <hr>
+  <p style="color: var(--text3); font-size: 0.78rem; text-align: center; padding-top: 1rem;">
+    stoex_balancer v0.1 · Dokumentation Stand 2026-05
+  </p>
+
+</main>
+</body>
+</html>

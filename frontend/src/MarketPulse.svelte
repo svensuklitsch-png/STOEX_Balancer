@@ -1,6 +1,7 @@
 <script lang="ts">
   import { store } from "./lib/stores.svelte";
   import type { IndexEntry, IndexKey } from "./types";
+  import MacroPanel from "./MacroPanel.svelte";
 
   /** F&G-Zonen: [bis, label, farbe]. Klassiker CNN-Skala. */
   const FNG_ZONES: [number, string, string][] = [
@@ -274,6 +275,8 @@
       <span class="as-of" title={asOf}>{asOf ? `Stand ${fmtRelTs(asOf)}` : ""}</span>
     </footer>
   {/if}
+
+  <MacroPanel />
 </aside>
 
 <style>

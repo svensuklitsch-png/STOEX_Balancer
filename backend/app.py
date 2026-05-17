@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.api import correlation, fundamentals, market, portfolio, portfolios, prices, scenarios, sim, stocks
+from backend.api import correlation, fundamentals, macro, market, portfolio, portfolios, prices, scenarios, sim, stocks
 
 app = FastAPI(title="stoex_balancer", version="0.1.0")
 
@@ -25,6 +25,7 @@ app.include_router(sim.router)
 app.include_router(scenarios.router)
 app.include_router(fundamentals.router)
 app.include_router(market.router)
+app.include_router(macro.router)
 
 
 @app.get("/api/health")

@@ -9,6 +9,7 @@ import type {
   GroupIn,
   GroupNode,
   Holding,
+  MacroIndicatorList,
   MarketIndicators,
   PortfolioExport,
   PortfolioIndex,
@@ -55,6 +56,9 @@ function createStore() {
   /** Marktindikatoren (Fear & Greed, VIX, Indizes). 15-min TTL im Backend. */
   let marketIndicators = $state<MarketIndicators | null>(null);
   let refreshingMarket = $state(false);
+  /** Makro-Indikatoren (FRED + yfinance). 4/24-h TTL im Backend. */
+  let macroIndicators = $state<MacroIndicatorList | null>(null);
+  let refreshingMacro = $state(false);
   /** Multi-Portfolio: Index mit aktivem ID + Meta-Liste. */
   let portfolioIndex = $state<PortfolioIndex | null>(null);
   let switchingPortfolio = $state(false);
@@ -85,8 +89,9 @@ function createStore() {
     } finally {
       loading = false;
     }
-    // Marktindikatoren im Hintergrund — blockiert nicht den initial render.
+    // Marktindikatoren + Makro im Hintergrund — blockieren nicht den initial render.
     void loadMarketIndicators(false);
+    void loadMacroIndicators(false);
   }
 
   /** Wechselt das aktive Portfolio, lädt anschließend alle Daten neu. */
@@ -168,6 +173,17 @@ function createStore() {
       console.warn("market indicators load failed:", (e as Error).message);
     } finally {
       refreshingMarket = false;
+    }
+  }
+
+  async function loadMacroIndicators(forceRefresh = false): Promise<void> {
+    refreshingMacro = true;
+    try {
+      macroIndicators = await api.getMacroIndicators(forceRefresh);
+    } catch (e) {
+      console.warn("macro indicators load failed:", (e as Error).message);
+    } finally {
+      refreshingMacro = false;
     }
   }
 
@@ -665,6 +681,13 @@ function createStore() {
       return refreshingMarket;
     },
     loadMarketIndicators,
+    get macroIndicators() {
+      return macroIndicators;
+    },
+    get refreshingMacro() {
+      return refreshingMacro;
+    },
+    loadMacroIndicators,
     get portfolioIndex() {
       return portfolioIndex;
     },

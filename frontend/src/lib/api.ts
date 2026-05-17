@@ -30,6 +30,7 @@ import type {
   ImportResult,
   CorrelationRequest,
   CorrelationResponse,
+  MacroIndicatorList,
 } from "../types";
 
 async function jsonOrThrow<T>(res: Response): Promise<T> {
@@ -155,6 +156,12 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).then((r) => jsonOrThrow<CorrelationResponse>(r)),
+
+  // Makro-Indikatoren (FRED + yfinance, langer Cache)
+  getMacroIndicators: (forceRefresh = false) =>
+    fetch(`/api/macro/indicators${forceRefresh ? "?force_refresh=true" : ""}`).then((r) =>
+      jsonOrThrow<MacroIndicatorList>(r),
+    ),
 
   // Marktindikatoren
   getMarketIndicators: (forceRefresh = false) =>

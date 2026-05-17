@@ -415,6 +415,31 @@ export interface MarketIndicators {
   as_of: string;
 }
 
+export interface MacroSeries {
+  dates: string[];
+  values: number[];
+}
+
+export interface MacroIndicator {
+  id: string;
+  name: string;
+  unit: string;
+  value: number | null;
+  prev: number | null;
+  delta: number | null;
+  direction: "lower_better" | "higher_better" | "neutral_target" | "neutral";
+  thresholds: number[];
+  as_of: string | null;
+  sparkline: MacroSeries;
+  history: MacroSeries;
+  stale?: boolean;
+  error?: string;
+}
+
+export interface MacroIndicatorList {
+  indicators: MacroIndicator[];
+}
+
 export interface CorrelationRequest {
   window_years?: number;
   stock_ids?: string[] | null;

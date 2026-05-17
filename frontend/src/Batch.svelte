@@ -76,6 +76,26 @@
     return h?.quantity ?? 0;
   }
 
+  let notingId = $state<string | null>(null);
+  let noteDraft = $state("");
+
+  function noteFor(stockId: string): string | null {
+    return batch.holdings.find((h) => h.stock_id === stockId)?.note ?? null;
+  }
+  function openNote(stockId: string) {
+    noteDraft = noteFor(stockId) ?? "";
+    notingId = stockId;
+  }
+  function closeNote() {
+    if (notingId) {
+      store.setHoldingNote(batch.id, notingId, noteDraft.trim() || null);
+    }
+    notingId = null;
+  }
+  function onNoteKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape") { notingId = null; }
+  }
+
   let fundamentalsOpen = $state(false);
   const aggregate = $derived(
     aggregateBatch(
@@ -336,14 +356,37 @@
             <button
               type="button"
               class="info"
-              onclick={(e) => {
-                e.stopPropagation();
-                store.openStockModal(item.stock_id);
-              }}
+              onclick={(e) => { e.stopPropagation(); store.openStockModal(item.stock_id); }}
               aria-label="Analystenschätzungen"
               title="Analystenschätzungen"
             >ⓘ</button>
+            <button
+              type="button"
+              class="note-btn"
+              class:has-note={!!noteFor(item.stock_id)}
+              onclick={(e) => { e.stopPropagation(); openNote(item.stock_id); }}
+              aria-label="Notiz"
+              title={noteFor(item.stock_id) ? "Notiz bearbeiten" : "Notiz hinzufügen"}
+              touch-action="auto"
+            >✎</button>
           </div>
+          {#if notingId === item.stock_id}
+            <textarea
+              class="note-area"
+              bind:value={noteDraft}
+              onblur={closeNote}
+              onkeydown={onNoteKeydown}
+              placeholder="Warum habe ich diese Aktie gekauft?"
+              rows="2"
+              autofocus
+            ></textarea>
+          {:else if noteFor(item.stock_id)}
+            <button
+              type="button"
+              class="note-preview"
+              onclick={(e) => { e.stopPropagation(); openNote(item.stock_id); }}
+            >{noteFor(item.stock_id)}</button>
+          {/if}
         {:else}
           <div class="row1">
             <span class="name-text">unbekannt: {item.stock_id}</span>
@@ -363,8 +406,8 @@
 
 <style>
   .batch {
-    background: #161a21;
-    border: 1px solid #2a2e36;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
     border-left: 3px solid var(--c);
     border-radius: 8px;
     padding: 0.6rem 0.75rem 0.75rem;
@@ -386,7 +429,7 @@
   .collapse {
     background: none;
     border: 1px solid transparent;
-    color: #a8b0bb;
+    color: var(--text);
     cursor: pointer;
     border-radius: 4px;
     padding: 0 0.3rem;
@@ -395,15 +438,15 @@
     flex-shrink: 0;
   }
   .collapse:hover {
-    background: #1c2129;
-    border-color: #2a2e36;
+    background: var(--bg-hover);
+    border-color: var(--border);
   }
   .metric-chip {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 0.78rem;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 999px;
     padding: 0.1rem 0.55rem;
     display: inline-flex;
@@ -427,7 +470,7 @@
     text-align: left;
     background: none;
     border: none;
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-weight: 500;
     font-size: 0.95rem;
     cursor: text;
@@ -435,38 +478,38 @@
     border-radius: 4px;
   }
   .name:hover {
-    background: #1c2129;
+    background: var(--bg-hover);
   }
   .name-input {
     flex: 1;
-    background: #0f1115;
+    background: var(--bg-pane);
     border: 1px solid #3b82f6;
-    color: #e6e6e6;
+    color: var(--text-bright);
     border-radius: 4px;
     padding: 0.2rem 0.4rem;
     font-size: 0.95rem;
   }
   .count {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.8rem;
     padding: 0 0.2rem;
   }
   .sum {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 0.82rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-    background: #11141a;
-    border: 1px solid #2a2e36;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
     border-radius: 999px;
     padding: 0.1rem 0.65rem;
   }
   .analyst-avg {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 0.78rem;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 999px;
     padding: 0.1rem 0.55rem;
     display: inline-flex;
@@ -476,7 +519,7 @@
   .analyst-avg.up { color: #66d9a8; }
   .analyst-avg.down { color: #ff8a8a; }
   .analyst-avg .cov-small {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.68rem;
   }
   .sum.stressed {
@@ -488,13 +531,13 @@
     gap: 0.5rem;
     align-items: center;
     padding: 0.25rem 0.5rem;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 5px;
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.8rem;
   }
   .stress-row.active {
-    background: #2a1f0a;
+    background: var(--warn-subtle);
     color: #fbbf24;
   }
   .stress-label {
@@ -505,9 +548,9 @@
     margin: 0;
   }
   .stress-num {
-    background: #0f1115;
-    border: 1px solid #2a2e36;
-    color: #e6e6e6;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
     border-radius: 3px;
     padding: 0.15rem 0.35rem;
     font-size: 0.8rem;
@@ -524,7 +567,7 @@
   }
   .reset {
     background: none;
-    border: 1px solid #2a2e36;
+    border: 1px solid var(--border);
     color: #fbbf24;
     cursor: pointer;
     padding: 0.05rem 0.4rem;
@@ -532,7 +575,7 @@
     font-size: 0.85rem;
   }
   .reset:hover {
-    background: #2a1f0a;
+    background: var(--warn-subtle);
   }
   .eur.stressed {
     color: #fbbf24;
@@ -540,15 +583,15 @@
   .icon {
     background: none;
     border: 1px solid transparent;
-    color: #a8b0bb;
+    color: var(--text);
     cursor: pointer;
     padding: 0.15rem 0.4rem;
     border-radius: 4px;
     font-size: 0.85rem;
   }
   .icon:hover {
-    background: #1c2129;
-    border-color: #2a2e36;
+    background: var(--bg-hover);
+    border-color: var(--border);
   }
   .icon.danger:hover {
     color: #ff6b6b;
@@ -558,13 +601,13 @@
     display: flex;
     gap: 0.3rem;
     padding: 0.3rem;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 5px;
   }
   .swatch {
     width: 1.3rem;
     height: 1.3rem;
-    border: 1px solid #2a2e36;
+    border: 1px solid var(--border);
     border-radius: 3px;
     cursor: pointer;
   }
@@ -578,7 +621,7 @@
     min-height: 3rem;
     padding: 0.2rem;
     border-radius: 5px;
-    background: #11141a;
+    background: var(--bg-input);
   }
   .holding {
     display: flex;
@@ -603,7 +646,7 @@
   }
   .row2 {
     display: grid;
-    grid-template-columns: minmax(0, auto) 5rem 1fr 1.6rem;
+    grid-template-columns: minmax(0, auto) 5rem 1fr 1.6rem 1.4rem;
     gap: 0.5rem;
     align-items: center;
   }
@@ -616,7 +659,7 @@
     color: #ff6b6b;
   }
   .name-text {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 0.92rem;
     font-weight: 500;
     overflow: hidden;
@@ -625,14 +668,14 @@
     min-width: 0;
   }
   .eur {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 0.85rem;
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
   .avg-badge {
     display: inline-block;
-    background: #11141a;
+    background: var(--bg-input);
     padding: 0.05rem 0.4rem;
     border-radius: 999px;
     font-size: 0.7rem;
@@ -648,7 +691,7 @@
   .info {
     background: none;
     border: 1px solid transparent;
-    color: #6b7280;
+    color: var(--text-subtle);
     cursor: pointer;
     border-radius: 4px;
     padding: 0 0.3rem;
@@ -660,8 +703,58 @@
     color: #66d9a8;
     border-color: #2a3a32;
   }
+  .note-btn {
+    background: none;
+    border: 1px solid transparent;
+    color: var(--text-faint);
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 0 0.25rem;
+    font-size: 0.95rem;
+    line-height: 1;
+    touch-action: auto;
+  }
+  .note-btn:hover, .note-btn.has-note {
+    color: #38bdf8;
+  }
+  .note-area {
+    width: 100%;
+    background: var(--bg-pane);
+    border: 1px solid #38bdf8;
+    border-radius: 4px;
+    color: var(--text);
+    font-size: 0.78rem;
+    font-family: inherit;
+    padding: 0.3rem 0.5rem;
+    resize: vertical;
+    outline: none;
+    min-height: 2.8rem;
+    line-height: 1.5;
+    touch-action: auto;
+  }
+  .note-preview {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    color: #38bdf8;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    padding: 0.1rem 0.2rem;
+    cursor: text;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border-radius: 3px;
+    opacity: 0.85;
+    touch-action: auto;
+  }
+  .note-preview:hover {
+    opacity: 1;
+    background: var(--bg-hover);
+  }
   .empty {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.8rem;
     text-align: center;
     padding: 0.5rem;
@@ -674,27 +767,27 @@
     gap: 0.4rem 0.8rem;
     align-items: center;
     padding: 0.25rem 0.5rem;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 5px;
     font-size: 0.75rem;
     color: #c8ccd2;
   }
   .fund-compact.muted {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-style: italic;
   }
   .fund-toggle {
     background: none;
-    border: 1px solid #2a2e36;
-    color: #a8b0bb;
+    border: 1px solid var(--border);
+    color: var(--text);
     padding: 0.05rem 0.4rem;
     border-radius: 4px;
     cursor: pointer;
     font-size: 0.75rem;
   }
   .fund-toggle:hover {
-    background: #1c2129;
-    color: #e6e6e6;
+    background: var(--bg-hover);
+    color: var(--text-bright);
   }
   .fund-kv {
     display: inline-flex;
@@ -702,24 +795,24 @@
     gap: 0.25rem;
   }
   .fk {
-    color: #7a818a;
+    color: var(--text-subtle);
   }
   .fv {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-variant-numeric: tabular-nums;
     font-weight: 500;
   }
   .fv.up { color: #66d9a8; }
   .fv.down { color: #ff8a8a; }
   .fcov {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.68rem;
     font-variant-numeric: tabular-nums;
   }
   .fund-detail {
     padding: 0.5rem 0.5rem;
-    background: #0f1115;
-    border: 1px solid #2a2e36;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
     border-radius: 5px;
   }
   .risk-mix {
@@ -728,13 +821,13 @@
     gap: 0.4rem 0.5rem;
     align-items: center;
     padding: 0.3rem 0.55rem;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 5px;
     font-size: 0.75rem;
     color: #c8ccd2;
   }
   .risk-mix-label {
-    color: #7a818a;
+    color: var(--text-subtle);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     font-size: 0.68rem;
@@ -752,7 +845,7 @@
   }
   .risk-seg.unk {
     background: repeating-linear-gradient(
-      45deg, #2a2e36, #2a2e36 4px, #0a0c10 4px, #0a0c10 8px
+      45deg, var(--border), var(--border) 4px, #0a0c10 4px, #0a0c10 8px
     );
   }
   .risk-pct {

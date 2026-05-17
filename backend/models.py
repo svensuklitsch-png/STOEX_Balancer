@@ -9,6 +9,7 @@ class Holding(BaseModel):
     stock_id: str
     quantity: float = 0.0
     avg_cost_eur: Optional[float] = None
+    note: Optional[str] = None
 
 
 class Batch(BaseModel):

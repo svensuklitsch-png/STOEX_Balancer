@@ -72,6 +72,7 @@ export interface Holding {
   stock_id: string;
   quantity: number;
   avg_cost_eur?: number | null;
+  note?: string | null;
 }
 
 export interface Batch {
@@ -412,4 +413,27 @@ export interface MarketIndicators {
   vix: VixEntry;
   indizes: Record<IndexKey, IndexEntry> & { stale?: boolean; error?: string };
   as_of: string;
+}
+
+export interface CorrelationRequest {
+  window_years?: number;
+  stock_ids?: string[] | null;
+}
+
+export interface CorrelationStockInfo {
+  stock_id: string;
+  ticker: string;
+  name: string;
+  batch_id: string | null;
+  batch_name: string | null;
+}
+
+export interface CorrelationResponse {
+  labels: string[];
+  stock_info: CorrelationStockInfo[];
+  matrix: (number | null)[][];
+  window_years: number;
+  n_days: number;
+  missing_tickers: string[];
+  error: string | null;
 }

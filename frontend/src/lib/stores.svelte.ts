@@ -316,6 +316,7 @@ function createStore() {
           stock_id: it.stock_id,
           quantity: prev?.quantity ?? it.quantity ?? 0,
           avg_cost_eur: prev?.avg_cost_eur ?? null,
+          note: prev?.note ?? null,
         };
       });
       return { ...b, holdings };
@@ -327,11 +328,13 @@ function createStore() {
     saving = true;
     error = null;
     try {
-      const fresh = await api.putPortfolio($state.snapshot(portfolio) as Portfolio);
-      portfolio = fresh;
+      // Snapshot beim Aufruf sichert den aktuellen Stand — wir ersetzen portfolio NICHT
+      // mit der Server-Antwort, weil das eine Race-Condition erzeugt: ein älterer Save
+      // (ohne zwischenzeitliche Änderungen wie Notizen) würde danach den neueren Zustand
+      // überschreiben. Der lokale State ist immer autoritativ; der Server persistiert nur.
+      await api.putPortfolio($state.snapshot(portfolio) as Portfolio);
     } catch (e) {
       error = (e as Error).message;
-      // Bei Fehler State aus DnD-Sicht neu aufbauen (Server hat sich nicht geändert)
     } finally {
       saving = false;
     }
@@ -370,6 +373,15 @@ function createStore() {
       b.id !== batchId
         ? b
         : { ...b, holdings: b.holdings.map((h) => (h.stock_id === stockId ? { ...h, quantity: qty } : h)) },
+    );
+    void save();
+  }
+
+  function setHoldingNote(batchId: string, stockId: string, note: string | null) {
+    portfolio.batches = portfolio.batches.map((b) =>
+      b.id !== batchId
+        ? b
+        : { ...b, holdings: b.holdings.map((h) => (h.stock_id === stockId ? { ...h, note } : h)) },
     );
     void save();
   }
@@ -422,6 +434,7 @@ function createStore() {
   async function reloadStocks(): Promise<void> {
     const s = await api.getStocks();
     tree = s.tree;
+    rebuildDndFromPortfolio();
   }
 
   async function addStock(body: StockIn): Promise<StockNode | null> {
@@ -591,6 +604,7 @@ function createStore() {
     updateBatch,
     deleteBatch,
     setHoldingQuantity,
+    setHoldingNote,
     getStock,
     averageGrowth,
     addEstimate,

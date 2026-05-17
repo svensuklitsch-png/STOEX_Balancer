@@ -5,7 +5,7 @@ from typing import Dict, Literal, Optional
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from backend.core import fundamentals as fundamentals_cache, storage
+from backend.core import fundamentals as fundamentals_cache, portfolios as portfolios_store, storage
 from backend.sim import historical, montecarlo, scenario as scenario_sim
 from backend.sim.models import ModelChoice
 from backend.sim.selection import resolve
@@ -25,7 +25,7 @@ class HistoricalRequest(BaseModel):
 
 @router.post("/historical")
 def sim_historical(req: HistoricalRequest) -> dict:
-    portfolio = storage.read_json("portfolio.json", default={"batches": []})
+    portfolio = portfolios_store.read_active()
     stocks_doc = storage.read_json("stocks.json", default={"tree": []})
 
     holdings = resolve(req.selection.model_dump(), portfolio, stocks_doc)
@@ -123,7 +123,7 @@ def _serialize_mc(result, req) -> dict:
 
 @router.post("/montecarlo")
 def sim_montecarlo(req: MonteCarloRequest) -> dict:
-    portfolio = storage.read_json("portfolio.json", default={"batches": []})
+    portfolio = portfolios_store.read_active()
     stocks_doc = storage.read_json("stocks.json", default={"tree": []})
 
     holdings = resolve(req.selection.model_dump(), portfolio, stocks_doc)
@@ -164,7 +164,7 @@ def sim_montecarlo(req: MonteCarloRequest) -> dict:
 
 @router.post("/scenario")
 def sim_scenario(req: ScenarioSimRequest) -> dict:
-    portfolio = storage.read_json("portfolio.json", default={"batches": []})
+    portfolio = portfolios_store.read_active()
     stocks_doc = storage.read_json("stocks.json", default={"tree": []})
     scenario_doc = storage.read_json("scenarios.json", default={"scenarios": []})
 
@@ -205,7 +205,7 @@ def sim_scenario(req: ScenarioSimRequest) -> dict:
 
 @router.post("/combined")
 def sim_combined(req: CombinedRequest) -> dict:
-    portfolio = storage.read_json("portfolio.json", default={"batches": []})
+    portfolio = portfolios_store.read_active()
     stocks_doc = storage.read_json("stocks.json", default={"tree": []})
     scenario_doc = storage.read_json("scenarios.json", default={"scenarios": []})
 

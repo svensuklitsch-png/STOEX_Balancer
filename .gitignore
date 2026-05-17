@@ -25,6 +25,7 @@ data/portfolio.json
 data/scenarios.json
 data/settings.json
 data/prices.db
+data/fundamentals.db
 data/backups/
 
 # Aber Beispiel-Stamm-Liste committen

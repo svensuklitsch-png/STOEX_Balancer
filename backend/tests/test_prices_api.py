@@ -118,10 +118,22 @@ def test_get_empty_when_no_cache(client):
     assert res.json()["prices"] == {}
 
 
-def test_refresh_with_empty_portfolio(client, monkeypatch):
+def test_refresh_with_empty_portfolio_still_fetches_library(client, mock_yfinance):
+    """Leeres Portfolio — Library-Stocks werden trotzdem gepreist."""
     storage.write_json(
         "portfolio.json", {"name": "T", "display_currency": "EUR", "batches": []}
     )
+    res = client.post("/api/prices/refresh")
+    assert res.status_code == 200
+    body = res.json()
+    # Library hat noch NVDA + SAP.DE → beide kommen zurück
+    assert "NVDA" in body["prices"]
+    assert "SAP.DE" in body["prices"]
+
+
+def test_refresh_with_empty_library_returns_empty(client, monkeypatch):
+    """Leere Bibliothek → keine Kurse."""
+    storage.write_json("stocks.json", {"tree": []})
     res = client.post("/api/prices/refresh")
     assert res.status_code == 200
     assert res.json()["prices"] == {}

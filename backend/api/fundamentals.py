@@ -11,7 +11,7 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException
 
-from backend.core import fundamentals, pricing, storage, stocks_tree
+from backend.core import fundamentals, portfolios as portfolios_store, pricing, storage, stocks_tree
 
 router = APIRouter(prefix="/api/fundamentals", tags=["fundamentals"])
 
@@ -28,8 +28,8 @@ YAHOO_SOURCE = "Yahoo Analysten-Konsens"
 
 
 def _portfolio_tickers() -> dict[str, str]:
-    """stock_id → ticker für alle Holdings im Portfolio."""
-    portfolio = storage.read_json("portfolio.json", default={"batches": []})
+    """stock_id → ticker für alle Holdings im aktiven Portfolio."""
+    portfolio = portfolios_store.read_active()
     stocks_doc = storage.read_json("stocks.json", default={"tree": []})
 
     meta: dict[str, str] = {}

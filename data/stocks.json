@@ -16,7 +16,7 @@
             {
               "id": "est_yahoo_stk_nvda",
               "date": "2026-05-15",
-              "growth_pct": 14.51,
+              "growth_pct": 21.13,
               "source": "Yahoo Analysten-Konsens"
             }
           ]
@@ -60,7 +60,7 @@
             {
               "id": "est_yahoo_stk_aapl",
               "date": "2026-05-15",
-              "growth_pct": 2.37,
+              "growth_pct": 2.61,
               "source": "Yahoo Analysten-Konsens"
             }
           ]
@@ -115,7 +115,7 @@
             {
               "id": "est_yahoo_stk_siemens",
               "date": "2026-05-15",
-              "growth_pct": 4.22,
+              "growth_pct": 8.06,
               "source": "Yahoo Analysten-Konsens"
             }
           ]
@@ -213,7 +213,7 @@
         {
           "id": "est_yahoo_stk_b15a68ab",
           "date": "2026-05-15",
-          "growth_pct": -12.38,
+          "growth_pct": -12.45,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -229,7 +229,7 @@
         {
           "id": "est_yahoo_stk_c1ef0903",
           "date": "2026-05-15",
-          "growth_pct": -12.65,
+          "growth_pct": -11.77,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -245,7 +245,7 @@
         {
           "id": "est_yahoo_stk_f4ab805f",
           "date": "2026-05-15",
-          "growth_pct": 0.69,
+          "growth_pct": 2.44,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -261,7 +261,7 @@
         {
           "id": "est_yahoo_stk_62909fbd",
           "date": "2026-05-15",
-          "growth_pct": -7.0,
+          "growth_pct": -2.37,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -277,7 +277,7 @@
         {
           "id": "est_yahoo_stk_c8e9c029",
           "date": "2026-05-15",
-          "growth_pct": 16.59,
+          "growth_pct": 17.95,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -299,15 +299,6 @@
       ]
     },
     {
-      "id": "stk_c1e4db76",
-      "type": "stock",
-      "ticker": "FB",
-      "name": "ProShares S&P 500 Dynamic Daily Buffer ETF",
-      "currency": "USD",
-      "asset_class": "stock",
-      "analyst_estimates": []
-    },
-    {
       "id": "stk_150ec3a7",
       "type": "stock",
       "ticker": "META",
@@ -318,7 +309,7 @@
         {
           "id": "est_yahoo_stk_150ec3a7",
           "date": "2026-05-15",
-          "growth_pct": 33.68,
+          "growth_pct": 34.59,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -334,7 +325,7 @@
         {
           "id": "est_yahoo_stk_59b80e1f",
           "date": "2026-05-15",
-          "growth_pct": 74.47,
+          "growth_pct": 80.15,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -350,7 +341,7 @@
         {
           "id": "est_yahoo_stk_e066a99a",
           "date": "2026-05-15",
-          "growth_pct": 38.12,
+          "growth_pct": 38.73,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -366,7 +357,7 @@
         {
           "id": "est_yahoo_stk_1ee57711",
           "date": "2026-05-15",
-          "growth_pct": 19.26,
+          "growth_pct": 21.34,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -388,7 +379,7 @@
         {
           "id": "est_yahoo_stk_8e3e2073",
           "date": "2026-05-15",
-          "growth_pct": 14.85,
+          "growth_pct": 14.6,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -404,7 +395,7 @@
         {
           "id": "est_yahoo_stk_abed9199",
           "date": "2026-05-15",
-          "growth_pct": 6.65,
+          "growth_pct": 6.05,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -420,7 +411,7 @@
         {
           "id": "est_yahoo_stk_979a08c3",
           "date": "2026-05-15",
-          "growth_pct": 0.15,
+          "growth_pct": 1.34,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -436,7 +427,7 @@
         {
           "id": "est_yahoo_stk_a7c06bd0",
           "date": "2026-05-15",
-          "growth_pct": 20.45,
+          "growth_pct": 19.84,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -452,7 +443,7 @@
         {
           "id": "est_yahoo_stk_550fa8c5",
           "date": "2026-05-15",
-          "growth_pct": 16.87,
+          "growth_pct": 15.31,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -468,7 +459,7 @@
         {
           "id": "est_yahoo_stk_7d91ae8e",
           "date": "2026-05-15",
-          "growth_pct": 36.39,
+          "growth_pct": 35.03,
           "source": "Yahoo Analysten-Konsens"
         }
       ]
@@ -481,6 +472,31 @@
       "currency": "EUR",
       "asset_class": "stock",
       "analyst_estimates": []
+    },
+    {
+      "id": "stk_8cfb035c",
+      "type": "stock",
+      "ticker": "9984.T",
+      "name": "SoftBank Group Corp.",
+      "currency": "JPY",
+      "asset_class": "stock",
+      "analyst_estimates": []
+    },
+    {
+      "id": "stk_ca7b46c1",
+      "type": "stock",
+      "ticker": "NFLX",
+      "name": "Netflix, Inc.",
+      "currency": "USD",
+      "asset_class": "stock",
+      "analyst_estimates": [
+        {
+          "id": "est_yahoo_stk_ca7b46c1",
+          "date": "2026-05-15",
+          "growth_pct": 31.64,
+          "source": "Yahoo Analysten-Konsens"
+        }
+      ]
     }
   ]
 }

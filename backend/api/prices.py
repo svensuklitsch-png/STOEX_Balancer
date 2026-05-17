@@ -7,29 +7,24 @@ from backend.core import pricing, storage
 router = APIRouter(prefix="/api/prices", tags=["prices"])
 
 
-def _stocks_in_portfolio() -> dict[str, tuple[str, str]]:
-    """stock_id -> (ticker, currency) für alle Holdings in allen Batches."""
-    portfolio = storage.read_json("portfolio.json", default={"batches": []})
+def _stocks_to_price() -> dict[str, tuple[str, str]]:
+    """stock_id -> (ticker, currency) für alle Stocks in der Bibliothek.
+
+    Nicht nur Portfolio-Holdings, damit auch Library-only-Stocks Kurse bekommen
+    und in der Library-Spalte angezeigt werden können.
+    """
     stocks_doc = storage.read_json("stocks.json", default={"tree": []})
 
-    # Featurebaum flach: stock_id -> {ticker, currency}
-    meta: dict[str, tuple[str, str]] = {}
+    needed: dict[str, tuple[str, str]] = {}
 
     def walk(nodes):
         for n in nodes:
             if n.get("type") == "stock":
-                meta[n["id"]] = (n["ticker"], n["currency"])
+                needed[n["id"]] = (n["ticker"], n["currency"])
             elif n.get("type") == "group":
                 walk(n.get("children", []))
 
     walk(stocks_doc.get("tree", []))
-
-    needed: dict[str, tuple[str, str]] = {}
-    for b in portfolio.get("batches", []):
-        for h in b.get("holdings", []):
-            sid = h["stock_id"]
-            if sid in meta:
-                needed[sid] = meta[sid]
     return needed
 
 
@@ -46,7 +41,7 @@ def _serialize(result: pricing.RefreshResult) -> dict:
 
 @router.post("/refresh")
 def refresh_prices() -> dict:
-    needed = _stocks_in_portfolio()
+    needed = _stocks_to_price()
     result = pricing.refresh(needed)
     return _serialize(result)
 

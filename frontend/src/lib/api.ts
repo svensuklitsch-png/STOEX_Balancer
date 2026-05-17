@@ -28,6 +28,8 @@ import type {
   PortfolioMeta,
   PortfolioExport,
   ImportResult,
+  CorrelationRequest,
+  CorrelationResponse,
 } from "../types";
 
 async function jsonOrThrow<T>(res: Response): Promise<T> {
@@ -145,6 +147,14 @@ export const api = {
     const res = await fetch(`/api/scenarios/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
   },
+
+  // Korrelationsmatrix
+  computeCorrelation: (body: CorrelationRequest) =>
+    fetch("/api/correlation", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => jsonOrThrow<CorrelationResponse>(r)),
 
   // Marktindikatoren
   getMarketIndicators: (forceRefresh = false) =>

@@ -235,9 +235,9 @@
     display: inline-block;
   }
   .trigger {
-    background: #1c2129;
-    border: 1px solid #2a2e36;
-    color: #e6e6e6;
+    background: var(--bg-hover);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
     border-radius: 6px;
     padding: 0.35rem 0.7rem;
     font-size: 0.9rem;
@@ -264,7 +264,7 @@
     white-space: nowrap;
   }
   .arrow {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.75rem;
     transition: transform 120ms;
   }
@@ -274,8 +274,8 @@
     position: absolute;
     top: calc(100% + 0.35rem);
     left: 0;
-    background: #161a21;
-    border: 1px solid #2a2e36;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
     border-radius: 7px;
     padding: 0.35rem;
     min-width: 18rem;
@@ -286,7 +286,7 @@
     gap: 0.1rem;
   }
   .section-label {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.66rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -308,7 +308,7 @@
     text-align: left;
     background: none;
     border: none;
-    color: #e6e6e6;
+    color: var(--text-bright);
     padding: 0.35rem 0.5rem;
     border-radius: 4px;
     cursor: pointer;
@@ -316,7 +316,7 @@
     font-family: inherit;
   }
   .item:hover {
-    background: #1c2129;
+    background: var(--bg-hover);
   }
   .item.active {
     background: #1d2a3a;
@@ -340,7 +340,7 @@
   }
   .sep {
     height: 1px;
-    background: #2a2e36;
+    background: var(--border);
     margin: 0.35rem 0;
   }
   .icon {
@@ -360,7 +360,7 @@
     border-radius: 4px;
   }
   .manage-row:hover {
-    background: #1c2129;
+    background: var(--bg-hover);
   }
   .manage-actions {
     display: inline-flex;
@@ -369,14 +369,14 @@
   .micro {
     background: none;
     border: 1px solid transparent;
-    color: #a8b0bb;
+    color: var(--text);
     cursor: pointer;
     padding: 0.1rem 0.35rem;
     border-radius: 4px;
     font-size: 0.8rem;
   }
   .micro:hover:not(:disabled) {
-    background: #1c2129;
+    background: var(--bg-hover);
     border-color: #3b4252;
   }
   .micro.danger:hover:not(:disabled) {
@@ -389,9 +389,9 @@
   }
   .rename {
     flex: 1;
-    background: #0f1115;
+    background: var(--bg-pane);
     border: 1px solid #3b82f6;
-    color: #e6e6e6;
+    color: var(--text-bright);
     border-radius: 4px;
     padding: 0.2rem 0.4rem;
     font-size: 0.85rem;

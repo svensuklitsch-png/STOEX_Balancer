@@ -70,9 +70,9 @@
 
 <style>
   .qty {
-    background: #0f1115;
-    border: 1px solid #2a2e36;
-    color: #e6e6e6;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
     border-radius: 3px;
     padding: 0.15rem 0.35rem;
     font-size: 0.85rem;

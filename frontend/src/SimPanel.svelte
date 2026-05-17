@@ -5,6 +5,10 @@
   import HistoricalChart from "./HistoricalChart.svelte";
   import ForecastChart from "./ForecastChart.svelte";
   import ModelSelector from "./ModelSelector.svelte";
+  import HelpModal from "./HelpModal.svelte";
+
+  let helpOpen = $state(false);
+  let helpTab = $state<"historisch" | "montecarlo" | "szenario" | "modelle">("historisch");
   import type {
     CombinedResponse,
     HistoricalResponse,
@@ -200,6 +204,7 @@
   <header>
     <h2>Simulation</h2>
     {#if running}<span class="muted">läuft…</span>{/if}
+    <button class="help-btn" onclick={() => (helpOpen = true)} title="Hilfe zur Simulation">?</button>
   </header>
 
   <div class="control-row">
@@ -652,10 +657,159 @@
   {/if}
 </section>
 
+<HelpModal bind:open={helpOpen} title="Simulation — Hilfe">
+  {#snippet children()}
+    <div class="sim-help">
+
+      <div class="sh-tabs">
+        {#each [
+          { id: "historisch",  label: "Historisch"   },
+          { id: "montecarlo", label: "Monte Carlo"  },
+          { id: "szenario",   label: "Szenarien"    },
+          { id: "modelle",    label: "Modelle"      },
+        ] as t}
+          <button
+            class:sh-active={helpTab === t.id}
+            onclick={() => (helpTab = t.id as typeof helpTab)}
+          >{t.label}</button>
+        {/each}
+      </div>
+
+      {#if helpTab === "historisch"}
+        <div class="sh-section">
+          <h3>Was zeigt die historische Simulation?</h3>
+          <p>
+            Die reale Entwicklung deines Portfolios anhand echter Kursdaten — kein Modell, keine
+            Prognose. Ideal um vergangene Krisen zu verstehen und die eigene Verlusttoleranz zu
+            kalibrieren.
+          </p>
+          <div class="sh-example">
+            <div class="sh-ex-title">Beispiel: Portfolio mit 10 Apple + 5 MSCI World ETF</div>
+            <div class="sh-timeline">
+              <div class="sh-tl-row">
+                <span class="sh-tl-date">Jan 2020</span>
+                <span class="sh-tl-val">€ 65.000</span>
+                <span class="sh-tl-desc">Ausgangswert</span>
+              </div>
+              <div class="sh-tl-row bad">
+                <span class="sh-tl-date">Mrz 2020</span>
+                <span class="sh-tl-val">€ 44.000</span>
+                <span class="sh-tl-desc">Corona-Crash — Max Drawdown <strong>−32 %</strong></span>
+              </div>
+              <div class="sh-tl-row good">
+                <span class="sh-tl-date">Dez 2021</span>
+                <span class="sh-tl-val">€ 98.000</span>
+                <span class="sh-tl-desc">Erholung — Total Return <strong>+51 %</strong></span>
+              </div>
+            </div>
+          </div>
+          <div class="sh-metric-list">
+            <div class="sh-metric"><span class="sh-mname">Max Drawdown</span><span class="sh-mdesc">Tiefster Punkt gemessen vom vorherigen Hochpunkt — zeigt wie viel du im schlimmsten Fall zwischenzeitlich verloren hättest</span></div>
+            <div class="sh-metric"><span class="sh-mname">Ann. Rendite</span><span class="sh-mdesc">Durchschnittliche Jahresrendite über den Betrachtungszeitraum, geometrisch berechnet</span></div>
+            <div class="sh-metric"><span class="sh-mname">Volatilität</span><span class="sh-mdesc">Annualisierte Standardabweichung der Tagesrenditen — je höher, desto stärkere Schwankungen</span></div>
+          </div>
+        </div>
+
+      {:else if helpTab === "montecarlo"}
+        <div class="sh-section">
+          <h3>Wie funktioniert Monte Carlo?</h3>
+          <p>
+            Das Modell schätzt aus der historischen Renditeverteilung deiner Aktien (μ, σ,
+            Korrelationen) tausende zufällige Zukunftspfade. Der Chart zeigt keine Prognose,
+            sondern eine <em>Wahrscheinlichkeitsverteilung</em> von Szenarien.
+          </p>
+          <div class="sh-example">
+            <div class="sh-ex-title">Beispiel: Portfolio heute € 80.000, Horizont 3 Jahre, 5.000 Pfade</div>
+            <div class="sh-band-list">
+              <div class="sh-band"><span class="sh-band-label p95">P95</span><span class="sh-band-val">€ 145.000</span><span class="sh-band-desc">Nur in den besten 5 % der Szenarien</span></div>
+              <div class="sh-band"><span class="sh-band-label p75">P75</span><span class="sh-band-val">€ 122.000</span><span class="sh-band-desc">Oberer "normaler" Bereich</span></div>
+              <div class="sh-band"><span class="sh-band-label p50">Median</span><span class="sh-band-val">€ 97.000</span><span class="sh-band-desc">Hälfte der Szenarien besser, Hälfte schlechter</span></div>
+              <div class="sh-band"><span class="sh-band-label p25">P25</span><span class="sh-band-val">€ 76.000</span><span class="sh-band-desc">Unterer "normaler" Bereich</span></div>
+              <div class="sh-band bad"><span class="sh-band-label p5">P5</span><span class="sh-band-val">€ 58.000</span><span class="sh-band-desc">Schlimmste 5 % — VaR-Grenze</span></div>
+            </div>
+          </div>
+          <div class="sh-metric-list">
+            <div class="sh-metric"><span class="sh-mname">VaR 95 %</span><span class="sh-mdesc">Value at Risk: In den schlimmsten 5 % der Simulationen verlierst du mehr als diesen Betrag. Hier: Start € 80.000 − P5 € 58.000 = <strong>VaR € 22.000</strong></span></div>
+            <div class="sh-metric"><span class="sh-mname">CVaR 95 %</span><span class="sh-mdesc">Expected Shortfall: Durchschnittlicher Verlust <em>innerhalb</em> der schlimmsten 5 % — immer größer als VaR, zeigt wie tief es wirklich gehen kann</span></div>
+          </div>
+        </div>
+
+      {:else if helpTab === "szenario"}
+        <div class="sh-section">
+          <h3>Was bringen Szenarien?</h3>
+          <p>
+            Du legst eine zeitvariable Krisendrift an — z. B. "Tech-Crash in 6 Monaten" — und
+            siehst konkret wie dein Portfolio reagiert. Szenarien überlagern die MC-Simulation
+            als zusätzliche Drift-Komponente.
+          </p>
+          <div class="sh-example">
+            <div class="sh-ex-title">Beispiel: Portfolio € 80.000, Horizon 3J — mit und ohne Krise 2008-Szenario</div>
+            <div class="sh-compare">
+              <div class="sh-cmp-row">
+                <span class="sh-cmp-label">Ohne Szenario</span>
+                <span class="sh-cmp-median">Median € 97.000</span>
+                <span class="sh-cmp-desc">Basis-MC-Ergebnis</span>
+              </div>
+              <div class="sh-cmp-row bad">
+                <span class="sh-cmp-label">Krise 2008 (−35 %, 180 Tage, Start nach 6 Mon.)</span>
+                <span class="sh-cmp-median">Median € 61.000</span>
+                <span class="sh-cmp-desc">−€ 36.000 durch die Krise</span>
+              </div>
+              <div class="sh-cmp-row ok">
+                <span class="sh-cmp-label">+ Gold im Portfolio (ρ = −0.12)</span>
+                <span class="sh-cmp-median">Median € 74.000</span>
+                <span class="sh-cmp-desc">Diversifikation puffert +€ 13.000</span>
+              </div>
+            </div>
+          </div>
+          <p>
+            Szenarien speicherst du im Workspace unter "Szenarien…". Du kannst Startzeit,
+            Dauer und Intensität pro Szenario einstellen.
+          </p>
+        </div>
+
+      {:else}
+        <div class="sh-section">
+          <h3>Welches Modell passt wann?</h3>
+          <p>Im Monte-Carlo- und Combined-Tab kannst du drei Achsen unabhängig wählen:</p>
+
+          <div class="sh-model-group">
+            <div class="sh-mg-title">Drift — woher kommt die erwartete Rendite?</div>
+            <div class="sh-model-row"><span class="sh-mkey">Historisch</span><span class="sh-mval">Schätzt μ direkt aus den vergangenen Renditen — solide Baseline</span></div>
+            <div class="sh-model-row"><span class="sh-mkey">CAPM</span><span class="sh-mval">Rendite = rf + β × Marktprämie — sinnvoll wenn du dem Marktmodell vertraust</span></div>
+            <div class="sh-model-row"><span class="sh-mkey">Analyst-Blend</span><span class="sh-mval">Mischt historische Drift mit deinen eingetragenen Wachstumsschätzungen — Gewichtung einstellbar</span></div>
+            <div class="sh-model-row"><span class="sh-mkey">Zero-Drift</span><span class="sh-mval">μ = 0, nur Volatilität wirkt — konservativste Annahme</span></div>
+          </div>
+
+          <div class="sh-model-group">
+            <div class="sh-mg-title">Verteilung — wie sehen die Zufallsschocks aus?</div>
+            <div class="sh-model-row"><span class="sh-mkey">Normal</span><span class="sh-mval">Standardannahme — Extremereignisse werden unterschätzt</span></div>
+            <div class="sh-model-row"><span class="sh-mkey">Student-t</span><span class="sh-mval">Dickere Enden — mehr Crash-Szenarien als Normal, realistischer für Aktien</span></div>
+            <div class="sh-model-row"><span class="sh-mkey">Bootstrap</span><span class="sh-mval">Zieht echte Renditetage aus der Historie — keine Verteilungsannahme nötig</span></div>
+          </div>
+
+          <div class="sh-model-group">
+            <div class="sh-mg-title">Volatilität — konstant oder zeitvariabel?</div>
+            <div class="sh-model-row"><span class="sh-mkey">Konstant</span><span class="sh-mval">σ aus dem gesamten Historien-Fenster — einfach, aber ignoriert Regime-Wechsel</span></div>
+            <div class="sh-model-row"><span class="sh-mkey">EWMA</span><span class="sh-mval">Exponentially Weighted — jüngere Renditen zählen mehr, passt sich aktueller Marktlage an</span></div>
+          </div>
+
+          <p class="sh-note">
+            Modellvergleich: Aktiviere "Modelle vergleichen" um bis zu 4 Konfigurationen
+            gleichzeitig zu simulieren. Die Bänder werden breiter — sie zeigen dann auch die
+            <strong>Modellunsicherheit</strong>, nicht nur die Marktunsicherheit.
+          </p>
+        </div>
+      {/if}
+
+    </div>
+  {/snippet}
+</HelpModal>
+
 <style>
   .sim {
-    background: #161a21;
-    border: 1px solid #2a2e36;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
     border-radius: 8px;
     padding: 0.75rem;
     display: flex;
@@ -667,14 +821,168 @@
     align-items: baseline;
     gap: 0.75rem;
   }
+  .help-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    color: var(--text-muted);
+    width: 1.55rem;
+    height: 1.55rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .help-btn:hover { background: var(--bg-hover); color: var(--text-head); border-color: var(--border-strong); }
+
+  /* Sim-Help Modal-Inhalt */
+  :global(.sim-help) {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    font-size: 0.84rem;
+    color: var(--text);
+    line-height: 1.6;
+  }
+  :global(.sh-tabs) {
+    display: flex;
+    gap: 0.1rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.15rem;
+    margin-bottom: 1rem;
+  }
+  :global(.sh-tabs button) {
+    background: none;
+    border: none;
+    color: var(--text-subtle);
+    padding: 0.3rem 0.75rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  :global(.sh-tabs button:hover:not(.sh-active)) { background: var(--bg-hover); color: var(--text-head); }
+  :global(.sh-tabs button.sh-active) { background: #1d4ed8; color: #fff; }
+
+  :global(.sh-section) { display: flex; flex-direction: column; gap: 0.75rem; }
+  :global(.sh-section h3) { margin: 0; font-size: 0.88rem; color: var(--text-head); font-weight: 600; }
+  :global(.sh-section p) { margin: 0; }
+  :global(.sh-section em) { color: #fbbf24; font-style: normal; }
+  :global(.sh-section strong) { color: var(--text-head); }
+
+  :global(.sh-example) {
+    background: var(--bg-base);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 0.7rem 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  :global(.sh-ex-title) { font-size: 0.76rem; color: var(--text-muted); font-style: italic; }
+
+  :global(.sh-timeline) { display: flex; flex-direction: column; gap: 0.25rem; }
+  :global(.sh-tl-row) {
+    display: grid;
+    grid-template-columns: 70px 80px 1fr;
+    gap: 0.5rem;
+    align-items: baseline;
+    font-size: 0.8rem;
+    padding: 0.2rem 0.4rem;
+    border-radius: 4px;
+  }
+  :global(.sh-tl-row.bad)  { background: var(--danger-subtle); }
+  :global(.sh-tl-row.good) { background: var(--success-subtle); }
+  :global(.sh-tl-date) { color: var(--text-muted); }
+  :global(.sh-tl-val)  { color: var(--text-bright); font-weight: 700; font-family: monospace; }
+  :global(.sh-tl-desc) { color: var(--text-sec); }
+
+  :global(.sh-band-list) { display: flex; flex-direction: column; gap: 0.2rem; }
+  :global(.sh-band) {
+    display: grid;
+    grid-template-columns: 56px 90px 1fr;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    padding: 0.2rem 0.4rem;
+    border-radius: 4px;
+  }
+  :global(.sh-band.bad) { background: var(--danger-subtle); }
+  :global(.sh-band-label) { font-family: monospace; font-weight: 700; font-size: 0.75rem; }
+  :global(.sh-band-label.p95) { color: #34d399; }
+  :global(.sh-band-label.p75) { color: #6ee7b7; }
+  :global(.sh-band-label.p50) { color: #fbbf24; }
+  :global(.sh-band-label.p25) { color: #f97316; }
+  :global(.sh-band-label.p5)  { color: #f87171; }
+  :global(.sh-band-val)  { color: var(--text-bright); font-weight: 700; }
+  :global(.sh-band-desc) { color: var(--text-sec); }
+
+  :global(.sh-metric-list) { display: flex; flex-direction: column; gap: 0.35rem; }
+  :global(.sh-metric) {
+    display: grid;
+    grid-template-columns: 80px 1fr;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    padding: 0.25rem 0.4rem;
+    background: var(--bg-base);
+    border-radius: 4px;
+    border-left: 2px solid #1d4ed8;
+  }
+  :global(.sh-mname) { color: var(--text-head); font-weight: 600; }
+  :global(.sh-mdesc) { color: var(--text-sec); }
+
+  :global(.sh-compare) { display: flex; flex-direction: column; gap: 0.25rem; }
+  :global(.sh-cmp-row) {
+    display: grid;
+    grid-template-columns: 1fr 90px 1fr;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: 0.79rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+  }
+  :global(.sh-cmp-row.bad) { background: var(--danger-subtle); }
+  :global(.sh-cmp-row.ok)  { background: var(--success-subtle); }
+  :global(.sh-cmp-label)  { color: var(--text); }
+  :global(.sh-cmp-median) { color: var(--text-bright); font-weight: 700; font-family: monospace; text-align: right; }
+  :global(.sh-cmp-desc)   { color: var(--text-subtle); }
+
+  :global(.sh-model-group) {
+    background: var(--bg-base);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.55rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  :global(.sh-mg-title) { color: var(--text-muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.15rem; }
+  :global(.sh-model-row) { display: grid; grid-template-columns: 100px 1fr; gap: 0.5rem; font-size: 0.8rem; }
+  :global(.sh-mkey) { color: var(--text-head); font-weight: 600; }
+  :global(.sh-mval) { color: var(--text-sec); }
+
+  :global(.sh-note) {
+    background: var(--bg-base);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.78rem;
+    color: var(--text-subtle);
+  }
   h2 {
     margin: 0;
     font-size: 1rem;
-    color: #a8b0bb;
+    color: var(--text);
     font-weight: 500;
   }
   .muted {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.8rem;
   }
   .control-row {
@@ -685,7 +993,7 @@
   }
   .tabs {
     display: inline-flex;
-    background: #11141a;
+    background: var(--bg-input);
     padding: 0.2rem;
     border-radius: 6px;
     gap: 0.1rem;
@@ -693,15 +1001,15 @@
   .tabs button {
     background: none;
     border: none;
-    color: #a8b0bb;
+    color: var(--text);
     padding: 0.3rem 0.7rem;
     border-radius: 4px;
     font-size: 0.85rem;
     cursor: pointer;
   }
   .tabs button:hover:not(:disabled) {
-    background: #1c2129;
-    color: #e6e6e6;
+    background: var(--bg-hover);
+    color: var(--text-bright);
   }
   .tabs button.active {
     background: #1d4ed8;
@@ -712,16 +1020,16 @@
     cursor: not-allowed;
   }
   .window {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.85rem;
     display: flex;
     align-items: center;
     gap: 0.35rem;
   }
   .window select {
-    background: #11141a;
-    color: #e6e6e6;
-    border: 1px solid #2a2e36;
+    background: var(--bg-input);
+    color: var(--text-bright);
+    border: 1px solid var(--border);
     border-radius: 4px;
     padding: 0.25rem 0.4rem;
     font-size: 0.85rem;
@@ -751,7 +1059,7 @@
     flex-direction: column;
     gap: 0.2rem;
     padding: 0.4rem 0.6rem;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 5px;
     max-height: 8rem;
     overflow-y: auto;
@@ -761,7 +1069,7 @@
     align-items: center;
     gap: 0.4rem;
     font-size: 0.85rem;
-    color: #e6e6e6;
+    color: var(--text-bright);
     cursor: pointer;
   }
   .choice.indent {
@@ -773,7 +1081,7 @@
     margin-right: 0.4rem;
   }
   .group-head {
-    color: #a8b0bb;
+    color: var(--text);
     font-size: 0.78rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -789,17 +1097,17 @@
     display: inline-block;
   }
   .count {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.75rem;
   }
   .empty {
-    color: #6b7280;
+    color: var(--text-subtle);
     margin: 0.5rem 0;
     font-size: 0.85rem;
     font-style: italic;
   }
   .err {
-    background: #3a1f23;
+    background: var(--danger-subtle);
     color: #ff8a8a;
     border: 1px solid #5a2a30;
     padding: 0.4rem 0.6rem;
@@ -815,18 +1123,18 @@
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
-    background: #11141a;
+    background: var(--bg-input);
     padding: 0.4rem 0.55rem;
     border-radius: 5px;
   }
   .m-label {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.7rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .m-value {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 0.95rem;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
@@ -838,12 +1146,12 @@
     color: #ff8a8a;
   }
   .hint {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.8rem;
     margin: 0;
   }
   .scenario-picker {
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 5px;
     padding: 0.5rem 0.6rem;
     display: flex;
@@ -851,7 +1159,7 @@
     gap: 0.4rem;
   }
   .picker-head {
-    color: #a8b0bb;
+    color: var(--text);
     font-size: 0.78rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -862,8 +1170,8 @@
     gap: 0.45rem;
     align-items: center;
     padding: 0.4rem 0.5rem;
-    background: #161a21;
-    border: 1px solid #2a2e36;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
     border-radius: 5px;
     opacity: 0.6;
   }
@@ -875,7 +1183,7 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 0.88rem;
     cursor: pointer;
   }
@@ -892,7 +1200,7 @@
   .sc-row .chip {
     display: inline-flex;
     padding: 0.05rem 0.4rem;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 999px;
     font-size: 0.72rem;
     font-variant-numeric: tabular-nums;
@@ -904,13 +1212,13 @@
     align-items: center;
     gap: 0.2rem;
     font-size: 0.75rem;
-    color: #7a818a;
+    color: var(--text-subtle);
   }
   .sc-row .param input {
     width: 3.5rem;
-    background: #0f1115;
-    border: 1px solid #2a2e36;
-    color: #e6e6e6;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
     border-radius: 3px;
     padding: 0.15rem 0.3rem;
     font-size: 0.85rem;
@@ -925,7 +1233,7 @@
     opacity: 0.4;
   }
   .sc-row .param .unit {
-    color: #6b7280;
+    color: var(--text-subtle);
   }
   @media (max-width: 720px) {
     .sc-row {
@@ -943,8 +1251,8 @@
     gap: 0.5rem;
   }
   .cb-section {
-    background: #11141a;
-    border: 1px solid #2a2e36;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
     border-radius: 6px;
     padding: 0.5rem 0.65rem;
     opacity: 0.65;
@@ -958,7 +1266,7 @@
     align-items: center;
     gap: 0.4rem;
     cursor: pointer;
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 0.9rem;
     font-weight: 500;
   }
@@ -989,22 +1297,22 @@
   .mode-switch button {
     background: none;
     border: none;
-    color: #a8b0bb;
+    color: var(--text);
     padding: 0.25rem 0.7rem;
     border-radius: 4px;
     font-size: 0.8rem;
     cursor: pointer;
   }
   .mode-switch button:hover:not(.active) {
-    background: #1c2129;
-    color: #e6e6e6;
+    background: var(--bg-hover);
+    color: var(--text-bright);
   }
   .mode-switch button.active {
     background: #1d4ed8;
     color: #fff;
   }
   .ms-hint {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.78rem;
     margin: 0;
     font-style: italic;
@@ -1015,8 +1323,8 @@
     gap: 0.5rem;
   }
   .slot-card {
-    background: #0f1115;
-    border: 1px solid #2a2e36;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
     border-left: 3px solid var(--slot-c);
     border-radius: 5px;
     padding: 0.4rem 0.5rem;
@@ -1035,15 +1343,15 @@
   }
   .slot-label-input {
     flex: 1;
-    background: #0f1115;
-    border: 1px solid #2a2e36;
-    color: #e6e6e6;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
     border-radius: 3px;
     padding: 0.2rem 0.4rem;
     font-size: 0.85rem;
   }
   .slot-label-input:focus { outline: none; border-color: var(--slot-c); }
-  .slot-label-input:disabled { color: #6b7280; }
+  .slot-label-input:disabled { color: var(--text-subtle); }
   .slot-dot {
     width: 0.6rem;
     height: 0.6rem;
@@ -1056,12 +1364,12 @@
     gap: 0.4rem;
     align-items: center;
     padding: 0.4rem 0.55rem;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 5px;
     font-size: 0.8rem;
   }
   .slot-stats-head {
-    color: #a8b0bb;
+    color: var(--text);
     font-size: 0.7rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -1071,10 +1379,10 @@
     align-items: center;
     gap: 0.3rem;
     padding: 0.1rem 0.55rem;
-    background: #0f1115;
+    background: var(--bg-pane);
     border-radius: 999px;
     font-variant-numeric: tabular-nums;
-    color: #e6e6e6;
+    color: var(--text-bright);
   }
   .slot-pill-dot {
     width: 0.55rem;
@@ -1083,7 +1391,7 @@
     background: var(--c);
   }
   .cb-section.dimmed .cb-head {
-    color: #6b7280;
+    color: var(--text-subtle);
     cursor: not-allowed;
   }
   .analyst-body .param {
@@ -1092,15 +1400,15 @@
     gap: 0.5rem;
     align-items: center;
     font-size: 0.85rem;
-    color: #a8b0bb;
+    color: var(--text);
   }
   .analyst-body input[type="range"] {
     accent-color: #3b82f6;
   }
   .analyst-body .num {
-    background: #0f1115;
-    border: 1px solid #2a2e36;
-    color: #e6e6e6;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
     border-radius: 3px;
     padding: 0.2rem 0.35rem;
     font-size: 0.85rem;
@@ -1108,7 +1416,7 @@
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
   }
   .analyst-body .unit {
-    color: #6b7280;
+    color: var(--text-subtle);
   }
 
   .shocks-summary {
@@ -1117,14 +1425,14 @@
     align-items: center;
     gap: 0.4rem;
     padding: 0.45rem 0.6rem;
-    background: #2a1f0a;
+    background: var(--warn-subtle);
     border: 1px solid #5a3f10;
     border-radius: 5px;
     font-size: 0.82rem;
   }
   .shocks-summary.empty {
-    background: #11141a;
-    border-color: #2a2e36;
+    background: var(--bg-input);
+    border-color: var(--border);
   }
   .shocks-summary .label {
     color: #fbbf24;
@@ -1135,10 +1443,10 @@
     align-items: center;
     gap: 0.3rem;
     padding: 0.1rem 0.5rem;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 999px;
     font-variant-numeric: tabular-nums;
-    color: #e6e6e6;
+    color: var(--text-bright);
   }
   .shocks-summary .chip.up { color: #66d9a8; }
   .shocks-summary .chip.down { color: #ff8a8a; }

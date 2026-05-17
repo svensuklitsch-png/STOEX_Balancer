@@ -113,11 +113,11 @@
   h2 {
     margin: 0;
     font-size: 1rem;
-    color: #a8b0bb;
+    color: var(--text);
     font-weight: 500;
   }
   .hint {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.75rem;
   }
   .zone {
@@ -128,7 +128,7 @@
     gap: 0.35rem;
     padding: 0.25rem;
     border-radius: 6px;
-    background: #11141a;
+    background: var(--bg-input);
     min-height: 8rem;
   }
   .card {
@@ -167,7 +167,7 @@
     color: #ff6b6b;
   }
   .name {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 0.92rem;
     font-weight: 500;
     overflow: hidden;
@@ -176,11 +176,11 @@
     min-width: 0;
   }
   .ccy {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.72rem;
   }
   .price {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
     text-align: right;
@@ -203,7 +203,7 @@
   .info, .del {
     background: none;
     border: 1px solid transparent;
-    color: #6b7280;
+    color: var(--text-subtle);
     cursor: pointer;
     border-radius: 4px;
     padding: 0 0.25rem;
@@ -220,7 +220,7 @@
     border-color: #5a2a30;
   }
   .add {
-    background: #1c2129;
+    background: var(--bg-hover);
     color: #66d9a8;
     border: 1px solid #2a3a32;
     border-radius: 4px;
@@ -234,7 +234,7 @@
     border-color: #66d9a8;
   }
   .empty {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.85rem;
     text-align: center;
     padding: 1rem;

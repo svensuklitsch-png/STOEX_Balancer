@@ -60,7 +60,7 @@
     gap: 0.25rem;
   }
   .g-title {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.7rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -76,15 +76,15 @@
     gap: 0.4rem;
     align-items: baseline;
     padding: 0.25rem 0.45rem;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 4px;
   }
   .k {
-    color: #a8b0bb;
+    color: var(--text);
     font-size: 0.78rem;
   }
   .v {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-variant-numeric: tabular-nums;
     font-size: 0.85rem;
     font-weight: 500;
@@ -93,12 +93,12 @@
   .v.up { color: #66d9a8; }
   .v.down { color: #ff8a8a; }
   .cov {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.7rem;
     font-variant-numeric: tabular-nums;
   }
   .ts {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.72rem;
     margin: 0.2rem 0 0;
     font-style: italic;

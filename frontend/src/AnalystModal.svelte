@@ -220,8 +220,8 @@
     padding: 1rem;
   }
   .modal {
-    background: #161a21;
-    border: 1px solid #2a2e36;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
     border-radius: 10px;
     padding: 1.25rem;
     width: 100%;
@@ -250,19 +250,19 @@
     color: #66d9a8;
   }
   .name {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-weight: 500;
   }
   .meta {
     margin-top: 0.35rem;
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.85rem;
     display: flex;
     align-items: center;
     gap: 0.6rem;
   }
   .avg {
-    background: #1c2129;
+    background: var(--bg-hover);
     padding: 0.15rem 0.5rem;
     border-radius: 999px;
     font-weight: 500;
@@ -276,20 +276,20 @@
   }
   .close {
     background: none;
-    border: 1px solid #2a2e36;
-    color: #a8b0bb;
+    border: 1px solid var(--border);
+    color: var(--text);
     width: 2rem;
     height: 2rem;
     border-radius: 5px;
     cursor: pointer;
   }
   .close:hover {
-    background: #1c2129;
+    background: var(--bg-hover);
   }
   h3 {
     margin: 0 0 0.5rem;
     font-size: 0.85rem;
-    color: #a8b0bb;
+    color: var(--text);
     font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -308,12 +308,12 @@
     gap: 0.5rem;
     align-items: center;
     padding: 0.4rem 0.6rem;
-    background: #11141a;
+    background: var(--bg-input);
     border-radius: 5px;
     font-size: 0.85rem;
   }
   .date {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
   }
   .growth {
@@ -336,7 +336,7 @@
   .del {
     background: none;
     border: 1px solid transparent;
-    color: #6b7280;
+    color: var(--text-subtle);
     cursor: pointer;
     border-radius: 4px;
   }
@@ -345,12 +345,12 @@
     border-color: #ff6b6b;
   }
   .empty {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-style: italic;
     margin: 0;
   }
   form {
-    background: #11141a;
+    background: var(--bg-input);
     padding: 0.75rem;
     border-radius: 6px;
   }
@@ -365,15 +365,15 @@
     flex-direction: column;
     gap: 0.2rem;
     font-size: 0.8rem;
-    color: #a8b0bb;
+    color: var(--text);
   }
   label.grow {
     flex-grow: 1;
   }
   input {
-    background: #0f1115;
-    border: 1px solid #2a2e36;
-    color: #e6e6e6;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
     border-radius: 4px;
     padding: 0.35rem 0.5rem;
     font-size: 0.9rem;
@@ -399,7 +399,7 @@
     opacity: 0.5;
   }
   .hint {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.75rem;
     margin: 0.4rem 0 0;
   }
@@ -409,7 +409,7 @@
     margin: 0.4rem 0 0;
   }
   .override {
-    background: #11141a;
+    background: var(--bg-input);
     padding: 0.6rem 0.75rem;
     border-radius: 6px;
     display: flex;
@@ -427,9 +427,9 @@
     min-width: 14rem;
   }
   .ov-row select {
-    background: #0f1115;
-    border: 1px solid #2a2e36;
-    color: #e6e6e6;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
     border-radius: 4px;
     padding: 0.35rem 0.5rem;
     font-size: 0.85rem;
@@ -442,12 +442,12 @@
     color: #66d9a8;
     font-size: 0.78rem;
     font-weight: 500;
-    background: #1c2129;
+    background: var(--bg-hover);
     padding: 0.15rem 0.5rem;
     border-radius: 999px;
   }
   .fundamentals {
-    background: #11141a;
+    background: var(--bg-input);
     padding: 0.6rem 0.75rem;
     border-radius: 6px;
     display: flex;
@@ -480,17 +480,17 @@
     background: var(--rc);
   }
   .refresh-btn {
-    background: #1c2129;
-    border: 1px solid #2a2e36;
-    color: #a8b0bb;
+    background: var(--bg-hover);
+    border: 1px solid var(--border);
+    color: var(--text);
     padding: 0.25rem 0.6rem;
     border-radius: 4px;
     font-size: 0.78rem;
     cursor: pointer;
   }
   .refresh-btn:hover:not(:disabled) {
-    background: #2a2e36;
-    color: #e6e6e6;
+    background: var(--border);
+    color: var(--text-bright);
   }
   .refresh-btn:disabled {
     opacity: 0.5;

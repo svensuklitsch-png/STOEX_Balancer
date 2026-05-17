@@ -359,8 +359,8 @@
     flex-direction: column;
     gap: 0.6rem;
     padding: 0.75rem;
-    background: #161a21;
-    border: 1px solid #2a2e36;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
   .donut {
@@ -373,15 +373,15 @@
   .donut-eur {
     font-size: 3.2px;
     font-weight: 600;
-    fill: #e6e6e6;
+    fill: var(--text-bright);
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
   }
   .donut-sub {
     font-size: 2.4px;
-    fill: #7a818a;
+    fill: var(--text-subtle);
   }
   .donut-empty {
-    color: #6b7280;
+    color: var(--text-subtle);
     text-align: center;
     padding: 1rem;
     font-size: 0.85rem;
@@ -409,19 +409,19 @@
     display: inline-block;
   }
   .leg-name {
-    color: #e6e6e6;
+    color: var(--text-bright);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     min-width: 0;
   }
   .leg-pct {
-    color: #a8b0bb;
+    color: var(--text);
     font-variant-numeric: tabular-nums;
     text-align: right;
   }
   .leg-eur {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-variant-numeric: tabular-nums;
     font-size: 0.72rem;
     text-align: right;
@@ -433,8 +433,8 @@
     flex-direction: column;
     gap: 0.6rem;
     padding: 0.75rem;
-    background: #161a21;
-    border: 1px solid #2a2e36;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
   .kpi-total {
@@ -444,13 +444,13 @@
     gap: 0.5rem;
   }
   .kpi-total-label {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.78rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .kpi-total-value {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 1.4rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -462,7 +462,7 @@
     font-size: 0.82rem;
     padding: 0.15rem 0.55rem;
     border-radius: 999px;
-    background: #11141a;
+    background: var(--bg-input);
     font-variant-numeric: tabular-nums;
   }
   .kpi-delta.up { color: #66d9a8; }
@@ -478,19 +478,19 @@
     flex-direction: column;
     align-items: flex-start;
     padding: 0.4rem 0.6rem;
-    background: #11141a;
+    background: var(--bg-input);
     border: 1px solid #1f242c;
     border-radius: 5px;
     min-width: 0;
   }
   .kpi-k {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.68rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .kpi-v {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-variant-numeric: tabular-nums;
     font-weight: 500;
     font-size: 0.95rem;
@@ -506,7 +506,7 @@
     align-items: center;
   }
   .risk-label {
-    color: #7a818a;
+    color: var(--text-subtle);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     font-size: 0.68rem;
@@ -528,7 +528,7 @@
   }
   .seg.unk {
     background: repeating-linear-gradient(
-      45deg, #2a2e36, #2a2e36 4px, #0a0c10 4px, #0a0c10 8px
+      45deg, var(--border), var(--border) 4px, #0a0c10 4px, #0a0c10 8px
     );
   }
   .risk-pcts {
@@ -540,7 +540,7 @@
   }
   .hint {
     margin: 0;
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.78rem;
     font-style: italic;
   }
@@ -555,7 +555,7 @@
     margin: 0.25rem 0 0.2rem;
     font-size: 0.85rem;
     font-weight: 500;
-    color: #a8b0bb;
+    color: var(--text);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -565,8 +565,8 @@
     gap: 0.55rem;
     align-items: center;
     padding: 0.45rem 0.7rem;
-    background: #161a21;
-    border: 1px solid #2a2e36;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
     border-left: 3px solid var(--c);
     border-radius: 6px;
   }
@@ -580,7 +580,7 @@
     background: var(--c);
   }
   .bs-name {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-weight: 500;
     font-size: 0.92rem;
     overflow: hidden;
@@ -589,7 +589,7 @@
     min-width: 0;
   }
   .bs-value {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     font-size: 0.88rem;
@@ -599,7 +599,7 @@
     color: #fbbf24;
   }
   .bs-pct {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-variant-numeric: tabular-nums;
     font-size: 0.78rem;
     text-align: right;
@@ -618,13 +618,13 @@
     font-size: 0.78rem;
   }
   .bs-k {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.68rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .bs-v {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-variant-numeric: tabular-nums;
     font-weight: 500;
   }
@@ -635,13 +635,13 @@
     align-items: center;
   }
   .empty {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.85rem;
     text-align: center;
     padding: 1.5rem;
     margin: 0;
-    background: #11141a;
-    border: 1px dashed #2a2e36;
+    background: var(--bg-input);
+    border: 1px dashed var(--border);
     border-radius: 6px;
   }
 

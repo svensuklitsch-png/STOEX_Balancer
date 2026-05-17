@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>stoex_balancer</title>
+    <!-- Anti-FOUC: apply saved theme before first paint -->
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem("stoex.theme") === "light") {
+            document.documentElement.classList.add("light");
+          }
+        } catch (_) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

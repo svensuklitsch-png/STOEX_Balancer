@@ -294,11 +294,11 @@
   h2 {
     margin: 0;
     font-size: 1rem;
-    color: #a8b0bb;
+    color: var(--text);
     font-weight: 500;
   }
   .refresh {
-    background: #1c2129;
+    background: var(--bg-hover);
     color: #66d9a8;
     border: 1px solid #2a3a32;
     border-radius: 5px;
@@ -314,13 +314,13 @@
     border-color: #66d9a8;
   }
   .loading {
-    color: #7a818a;
+    color: var(--text-subtle);
     padding: 1rem;
     font-style: italic;
   }
   .card {
-    background: #161a21;
-    border: 1px solid #2a2e36;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
     border-radius: 8px;
     padding: 0.6rem 0.7rem;
     display: flex;
@@ -336,12 +336,12 @@
     align-items: baseline;
   }
   .card-title {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-weight: 500;
     font-size: 0.85rem;
   }
   .card-sub {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.68rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -354,7 +354,7 @@
     max-height: 130px;
   }
   .scale-tick {
-    fill: #6b7280;
+    fill: var(--text-subtle);
     font-size: 8px;
     font-family: ui-monospace, monospace;
   }
@@ -376,7 +376,7 @@
   }
   .gauge-prev {
     text-align: center;
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.72rem;
     font-variant-numeric: tabular-nums;
   }
@@ -417,13 +417,13 @@
     top: -0.15rem;
     width: 2px;
     height: 0.8rem;
-    background: #e6e6e6;
+    background: var(--text-bright);
     transform: translateX(-50%);
     border-radius: 1px;
   }
   .empty {
     margin: 0;
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.82rem;
     font-style: italic;
   }
@@ -435,7 +435,7 @@
     gap: 0.5rem;
   }
   .kpi-value {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-size: 1.3rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -444,13 +444,13 @@
     font-size: 0.78rem;
     padding: 0.1rem 0.5rem;
     border-radius: 999px;
-    background: #11141a;
+    background: var(--bg-input);
     font-variant-numeric: tabular-nums;
   }
   .kpi-delta.up { color: #66d9a8; }
   .kpi-delta.down { color: #ff8a8a; }
   .kpi-hint {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.72rem;
     font-style: italic;
   }
@@ -473,7 +473,7 @@
     white-space: nowrap;
   }
   .idx-val {
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-variant-numeric: tabular-nums;
     font-weight: 500;
   }
@@ -491,7 +491,7 @@
     padding-top: 0.25rem;
   }
   .as-of {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.7rem;
   }
 </style>

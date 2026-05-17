@@ -56,7 +56,7 @@
   h2 {
     margin: 0;
     font-size: 1rem;
-    color: #a8b0bb;
+    color: var(--text);
     font-weight: 500;
   }
   .actions {
@@ -65,7 +65,7 @@
     gap: 0.5rem;
   }
   .muted {
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.8rem;
   }
   .primary {
@@ -81,9 +81,9 @@
     background: #2563eb;
   }
   .secondary {
-    background: #1c2129;
-    color: #e6e6e6;
-    border: 1px solid #2a2e36;
+    background: var(--bg-hover);
+    color: var(--text-bright);
+    border: 1px solid var(--border);
     border-radius: 5px;
     padding: 0.35rem 0.75rem;
     font-size: 0.85rem;
@@ -104,9 +104,9 @@
   }
   .empty {
     text-align: center;
-    color: #7a818a;
+    color: var(--text-subtle);
     padding: 2rem 1rem;
-    border: 1px dashed #2a2e36;
+    border: 1px dashed var(--border);
     border-radius: 8px;
     display: flex;
     flex-direction: column;

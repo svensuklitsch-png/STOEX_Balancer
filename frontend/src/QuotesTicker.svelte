@@ -125,7 +125,7 @@
     overflow: hidden;
     white-space: nowrap;
     background: linear-gradient(180deg, #0a0c10 0%, #0c0f15 100%);
-    border-bottom: 1px solid #2a2e36;
+    border-bottom: 1px solid var(--border);
     padding: 0.35rem 0;
     cursor: pointer;
     position: relative;

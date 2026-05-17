@@ -42,10 +42,10 @@
     padding: 0.2rem 0;
   }
   .side-left {
-    border-right: 1px solid #1a1d24;
+    border-right: 1px solid var(--border);
   }
   .side-right {
-    border-left: 1px solid #1a1d24;
+    border-left: 1px solid var(--border);
   }
   header {
     display: flex;
@@ -54,7 +54,7 @@
     text-align: center;
     gap: 0.05rem;
     padding: 0.3rem 0.15rem;
-    border-bottom: 1px solid #2a2e36;
+    border-bottom: 1px solid var(--border);
     cursor: help;
   }
   .hdr-icon {
@@ -69,7 +69,7 @@
   }
   .hdr-sub {
     font-size: 0.58rem;
-    color: #6b7280;
+    color: var(--text-subtle);
     font-style: italic;
   }
   .stack {

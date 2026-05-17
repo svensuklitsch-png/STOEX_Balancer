@@ -128,7 +128,7 @@
     transition: background 100ms, transform 150ms;
   }
   .wrap:hover {
-    background: #1c2129;
+    background: var(--bg-hover);
     transform: translateY(-1px);
   }
   .ava {
@@ -139,7 +139,7 @@
   }
   .name {
     font-size: 0.62rem;
-    color: #a8b0bb;
+    color: var(--text);
     text-align: center;
     font-weight: 500;
     letter-spacing: 0.02em;

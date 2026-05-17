@@ -317,18 +317,18 @@
     flex-direction: column;
     gap: 0.15rem;
     font-size: 0.78rem;
-    color: #a8b0bb;
+    color: var(--text);
   }
   .label {
-    color: #7a818a;
+    color: var(--text-subtle);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     font-size: 0.7rem;
   }
   select {
-    background: #0f1115;
-    color: #e6e6e6;
-    border: 1px solid #2a2e36;
+    background: var(--bg-pane);
+    color: var(--text-bright);
+    border: 1px solid var(--border);
     border-radius: 4px;
     padding: 0.3rem 0.4rem;
     font-size: 0.85rem;
@@ -342,8 +342,8 @@
     flex-direction: column;
     gap: 0.25rem;
     padding: 0.4rem 0.55rem;
-    background: #0f1115;
-    border: 1px solid #2a2e36;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
     border-radius: 5px;
     font-size: 0.78rem;
     color: #c8ccd2;
@@ -356,7 +356,7 @@
     align-items: start;
   }
   .tag {
-    color: #7a818a;
+    color: var(--text-subtle);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     font-size: 0.7rem;
@@ -365,21 +365,21 @@
   .params-toggle {
     align-self: flex-start;
     background: none;
-    border: 1px solid #2a2e36;
-    color: #a8b0bb;
+    border: 1px solid var(--border);
+    color: var(--text);
     padding: 0.2rem 0.5rem;
     border-radius: 4px;
     font-size: 0.78rem;
     cursor: pointer;
   }
-  .params-toggle:hover { background: #1c2129; }
+  .params-toggle:hover { background: var(--bg-hover); }
   .params {
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
     padding: 0.5rem 0.6rem;
-    background: #0f1115;
-    border: 1px solid #2a2e36;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
     border-radius: 5px;
   }
   .param {
@@ -393,15 +393,15 @@
     gap: 0.5rem;
     align-items: center;
     font-size: 0.82rem;
-    color: #a8b0bb;
+    color: var(--text);
   }
   .p-label {
-    color: #e6e6e6;
+    color: var(--text-bright);
   }
   .param input[type="number"] {
-    background: #0f1115;
-    border: 1px solid #2a2e36;
-    color: #e6e6e6;
+    background: var(--bg-pane);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
     border-radius: 3px;
     padding: 0.15rem 0.3rem;
     font-size: 0.85rem;
@@ -414,18 +414,18 @@
   }
   .param .num {
     text-align: right;
-    color: #e6e6e6;
+    color: var(--text-bright);
     font-variant-numeric: tabular-nums;
   }
   .p-hint {
     margin: 0.1rem 0 0;
-    color: #7a818a;
+    color: var(--text-subtle);
     font-size: 0.75rem;
     line-height: 1.4;
     padding-left: 11.5rem;
   }
   .default-hint {
-    color: #6b7280;
+    color: var(--text-subtle);
     font-size: 0.78rem;
     margin: 0;
     font-style: italic;

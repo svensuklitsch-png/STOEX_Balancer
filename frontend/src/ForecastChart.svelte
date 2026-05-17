@@ -166,18 +166,18 @@
   .chart-container:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 4px; }
   .toolbar { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
   .toolbar button {
-    background: #11141a; color: #a8b0bb; border: 1px solid #2a2e36; border-radius: 4px;
+    background: var(--bg-input); color: var(--text); border: 1px solid var(--border); border-radius: 4px;
     padding: 0.25rem 0.55rem; font-size: 0.85rem; cursor: pointer;
     font-family: ui-monospace, "SF Mono", Consolas, monospace; line-height: 1;
   }
-  .toolbar button:hover { background: #1c2129; color: #e6e6e6; border-color: #3b82f6; }
-  .range { color: #a8b0bb; font-size: 0.8rem; font-variant-numeric: tabular-nums; margin-left: 0.5rem; }
-  .legend { color: #7a818a; font-size: 0.75rem; margin-left: auto; display: flex; align-items: center; gap: 0.25rem; }
+  .toolbar button:hover { background: var(--bg-hover); color: var(--text-bright); border-color: #3b82f6; }
+  .range { color: var(--text); font-size: 0.8rem; font-variant-numeric: tabular-nums; margin-left: 0.5rem; }
+  .legend { color: var(--text-subtle); font-size: 0.75rem; margin-left: auto; display: flex; align-items: center; gap: 0.25rem; }
   .sw { display: inline-block; width: 0.9rem; height: 0.45rem; vertical-align: middle; margin: 0 0.15rem; border-radius: 2px; }
   .sw.band-outer { background: rgba(102, 217, 168, 0.25); }
   .sw.band-inner { background: rgba(102, 217, 168, 0.5); }
   .sw.median { background: #66d9a8; height: 2px; }
   .chart-host { width: 100%; min-height: 320px; }
   :global(.uplot, .uplot *) { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  :global(.uplot .u-legend) { color: #a8b0bb; font-size: 0.8rem; }
+  :global(.uplot .u-legend) { color: var(--text); font-size: 0.8rem; }
 </style>
